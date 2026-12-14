@@ -1,0 +1,18 @@
+{
+  "name": "Điện Thông Minh – Điều Khiển IoT",
+  "short_name": "Điện IoT",
+  "description": "Phần mềm điều khiển hệ thống thiết bị điện thông minh đa nền tảng (Đề 5)",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#EAECEF",
+  "theme_color": "#14181F",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

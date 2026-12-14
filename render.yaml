@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: dien-thong-minh-de5
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: MQTT_BROKER
+        value: mqtt://broker.emqx.io:1883
+      - key: MQTT_PREFIX
+        value: smarthome/de5/demo
