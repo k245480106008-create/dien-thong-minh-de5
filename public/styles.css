@@ -310,6 +310,15 @@ html, body {
   font-size: 13px;
 }
 
+.btn-danger {
+  background: var(--accent-rose);
+  color: #FFFFFF;
+}
+
+.btn-danger:hover {
+  filter: brightness(1.08);
+}
+
 .btn-accent {
   background: var(--accent-emerald);
   color: #FFFFFF;

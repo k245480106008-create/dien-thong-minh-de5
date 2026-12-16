@@ -591,6 +591,22 @@ function bindEvents() {
     showToast('Đã tắt toàn bộ thiết bị trong phòng');
   });
 
+  document.getElementById('btnHouseOff').addEventListener('click', async () => {
+    try {
+      const res = await apiFetch('/api/devices/all', {
+        method: 'POST',
+        body: JSON.stringify({ state: 0, clientType: `${detectClientLabel()} (Tắt tất cả nhà)` }),
+      });
+      if (res.changed > 0) {
+        showToast(`Đã tắt tất cả nhà (${res.changed} thiết bị)`);
+      } else {
+        showToast('Tất cả thiết bị trong nhà đều đang tắt');
+      }
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
   // Tap device switch OR tap anywhere on the device card
   document.getElementById('deviceGrid').addEventListener('change', async (e) => {
     const input = e.target.closest('[data-toggle-device]');

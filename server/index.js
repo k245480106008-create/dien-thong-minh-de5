@@ -167,6 +167,22 @@ app.post('/api/auth/login', (req, res) => {
   res.json({ user });
 });
 
+app.post('/api/devices/all', (req, res) => {
+  const userId = getUserIdFromReq(req);
+  const targetState = req.body?.state ? 1 : 0;
+  const clientType = req.body?.clientType || (targetState ? 'Bật tất cả nhà' : 'Tắt tất cả nhà');
+
+  const devices = db.prepare('SELECT MaTB, TrangThai FROM ThietBi ORDER BY MaTB').all();
+  let changed = 0;
+  for (const d of devices) {
+    if (canUserControlDevice(userId, d.MaTB) && d.TrangThai !== targetState) {
+      iot.applyDeviceState(d.MaTB, targetState, userId, clientType, true);
+      changed++;
+    }
+  }
+  res.json({ ok: true, changed });
+});
+
 app.post('/api/devices/:id/toggle', (req, res) => {
   const userId = getUserIdFromReq(req);
   const deviceId = Number(req.params.id);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smart-home-iot-v2';
+const CACHE_NAME = 'smart-home-iot-v3';
 const SHELL_ASSETS = ['/', '/styles.css', '/app.js', '/icon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
