@@ -217,6 +217,19 @@ html, body {
   gap: 8px;
 }
 
+.rail-downloads,
+.download-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.rail-downloads a,
+.download-grid a {
+  text-decoration: none;
+}
+
 /* Workspace & Topbar */
 .workspace {
   display: flex;

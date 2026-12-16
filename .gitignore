@@ -1,4 +1,7 @@
 node_modules/
 data/
+android/
+desktop-win/bin/
+desktop-win/obj/
 .DS_Store
 *.log

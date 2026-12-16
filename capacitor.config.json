@@ -1,0 +1,14 @@
+{
+  "appId": "vn.smarthome.de5",
+  "appName": "Điện Thông Minh",
+  "webDir": "public",
+  "server": {
+    "url": "https://dien-thong-minh-de5.onrender.com",
+    "cleartext": false,
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0E131B"
+  }
+}
