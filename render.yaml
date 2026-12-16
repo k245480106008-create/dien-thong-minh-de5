@@ -1,14 +1,16 @@
 services:
   - type: web
     name: dien-thong-minh-de5
-    runtime: node
+    runtime: python
     plan: free
-    buildCommand: npm install
-    startCommand: npm start
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn server.main:app --host 0.0.0.0 --port $PORT
     envVars:
-      - key: NODE_VERSION
-        value: 22.14.0
-      - key: MQTT_BROKER
-        value: mqtt://broker.emqx.io:1883
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: MQTT_BROKER_HOST
+        value: broker.emqx.io
+      - key: MQTT_BROKER_PORT
+        value: "1883"
       - key: MQTT_PREFIX
         value: smarthome/de5/demo

@@ -1,11 +1,11 @@
-name: Build Windows EXE and Android APK
+name: Build Windows EXE (Python) and Android APK
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - 'desktop-win/**'
+      - 'desktop_py/**'
       - 'capacitor.config.json'
       - 'public/icon-512.png'
       - '.github/workflows/build-apps.yml'
@@ -20,27 +20,31 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup .NET 8
-        uses: actions/setup-dotnet@v4
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
         with:
-          dotnet-version: '8.0.x'
+          python-version: '3.12'
 
-      - name: Publish standalone Windows EXE
+      - name: Install PyWebView and PyInstaller
         run: |
-          dotnet publish desktop-win/DienThongMinh.csproj `
-            -c Release `
-            -r win-x64 `
-            --self-contained true `
-            -p:PublishSingleFile=true `
-            -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:EnableCompressionInSingleFile=true `
-            -o out-win
+          python -m pip install --upgrade pip
+          pip install pywebview pyinstaller
+
+      - name: Build standalone Windows EXE from Python
+        run: |
+          pyinstaller --noconfirm --onefile --windowed `
+            --name DienThongMinh-Windows `
+            --icon desktop_py/app.ico `
+            --collect-all webview `
+            --collect-all pythonnet `
+            --collect-all clr_loader `
+            desktop_py/app.py
 
       - name: Upload Windows EXE artifact
         uses: actions/upload-artifact@v4
         with:
           name: windows-exe
-          path: out-win/DienThongMinh-Windows.exe
+          path: dist/DienThongMinh-Windows.exe
           if-no-files-found: error
 
   build-android:
@@ -60,8 +64,9 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Capacitor 6 and generate Android project
+      - name: Generate Android project with Capacitor 6
         run: |
+          npm init -y
           npm install --no-save @capacitor/core@6.2.0 @capacitor/cli@6.2.0 @capacitor/android@6.2.0
           npx cap add android
           npx cap sync android
@@ -115,5 +120,5 @@ jobs:
             gh release create latest-apps release-files/DienThongMinh-Windows.exe release-files/DienThongMinh-Android.apk \
               -R "${{ github.repository }}" \
               --title "Ứng dụng Điện Thông Minh (Windows .exe & Android .apk)" \
-              --notes "Bản cài đặt độc lập cho Windows (.exe) và Android (.apk). Tự động đồng bộ theo giao diện web mới nhất tại https://dien-thong-minh-de5.onrender.com."
+              --notes "Bản cài đặt độc lập cho Windows (.exe build bằng Python PyWebView) và Android (.apk). Tự động đồng bộ theo giao diện web mới nhất tại https://dien-thong-minh-de5.onrender.com."
           fi

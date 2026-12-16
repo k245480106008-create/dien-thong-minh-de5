@@ -1,7 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+dist/
+build/
+*.spec
 node_modules/
 data/
 android/
-desktop-win/bin/
-desktop-win/obj/
 .DS_Store
 *.log
