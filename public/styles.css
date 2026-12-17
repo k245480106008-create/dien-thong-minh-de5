@@ -432,6 +432,17 @@ html, body {
   color: #FFD1D3;
 }
 
+.glass-pill-btn {
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.glass-pill-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
 .stage-room-actions { display: flex; gap: 8px; }
 
 /* SCULPTED NEST / AQARA CLIMATE DIAL CARD */
@@ -557,6 +568,162 @@ html, body {
 
 .dial-step-btn:hover { background: #2A2E37; color: #FFFFFF; }
 .dial-step-btn.is-hot-btn:hover { background: var(--signal-crimson-soft); color: #FFA8AB; border-color: rgba(229, 72, 77, 0.45); }
+
+/* Outdoor Real-Time Weather Strip inside Climate Card */
+.outdoor-strip {
+  margin-top: 6px;
+  padding: 11px 13px;
+  border-radius: 15px;
+  background: #121418;
+  border: 1px solid var(--border-hair);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.outdoor-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.outdoor-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: #1E222A;
+  color: var(--warm-gold);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.outdoor-icon svg { width: 20px; height: 20px; }
+.outdoor-icon.is-rain { color: var(--cool-sky); }
+
+.outdoor-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.city-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #FFFFFF;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.city-pick-btn:hover { color: var(--warm-gold); }
+
+.outdoor-delta {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink-secondary);
+}
+
+.outdoor-meta {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.outdoor-right {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.outdoor-temp {
+  display: block;
+  font-size: 19px;
+  font-weight: 700;
+  color: #FFFFFF;
+  line-height: 1.1;
+}
+
+.outdoor-sub {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+
+/* Weather Locality Picker Dialog */
+.city-search-row {
+  display: flex;
+  gap: 8px;
+}
+
+.city-search-row input {
+  flex: 1;
+  font: inherit;
+  font-size: 13px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: #121418;
+  color: var(--ink-primary);
+}
+
+.city-results {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 170px;
+  overflow-y: auto;
+}
+
+.city-result-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hair);
+  background: #20232B;
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.city-result-btn:hover { background: #2A2E38; border-color: var(--border-strong); }
+
+.city-presets-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.city-chip {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hair);
+  background: #20232B;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.city-chip:hover { background: #2B2F39; color: #FFFFFF; }
+.city-chip.is-active { background: #F5F4F0; color: #111214; border-color: #F5F4F0; }
 
 /* LOWER ASYMMETRIC BENTO */
 .lower-bento {

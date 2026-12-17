@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smart-home-iot-v8';
+const CACHE_NAME = 'smart-home-iot-v10';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

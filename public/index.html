@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=9">
+  <link rel="stylesheet" href="/styles.css?v=10">
 </head>
 <body>
   <div class="app-shell">
@@ -112,6 +112,7 @@
                     <span class="glass-pill mono" id="stageActivePill">0 / 4 đang bật</span>
                     <span class="glass-pill mono" id="powerValue">0 W</span>
                     <span class="glass-pill" id="tempAlertChip">Nhiệt độ ổn định</span>
+                    <button type="button" class="glass-pill glass-pill-btn mono" id="stageOutdoorPill" title="Bấm để đổi tỉnh/thành thời tiết ngoài trời">Ngoài trời --°C</button>
                   </div>
                 </div>
                 <div class="stage-room-actions">
@@ -154,6 +155,27 @@
                 <button type="button" class="dial-step-btn" id="btnTempCool" title="Giảm nhiệt độ thử nghiệm (24°C)">24°C · Mát</button>
                 <button type="button" class="dial-step-btn" id="btnTempNormal" title="Nhiệt độ thường (29°C)">29°C · Ổn</button>
                 <button type="button" class="dial-step-btn is-hot-btn" id="btnTempHot" title="Thử trời nóng 35°C kích hoạt quạt">35°C · Nóng</button>
+              </div>
+
+              <!-- Real-time Outdoor Weather by Locality (Open-Meteo) -->
+              <div class="outdoor-strip" aria-label="Thời tiết ngoài trời thực tế">
+                <div class="outdoor-left">
+                  <div class="outdoor-icon" id="outdoorIcon" aria-hidden="true"></div>
+                  <div>
+                    <div class="outdoor-title-row">
+                      <button type="button" id="btnChangeCity" class="city-pick-btn" title="Chọn tỉnh/thành hoặc định vị GPS">
+                        <span id="outdoorCityName">Hà Nội</span>
+                        <span aria-hidden="true">▾</span>
+                      </button>
+                      <span class="outdoor-delta mono" id="outdoorDelta"></span>
+                    </div>
+                    <div class="outdoor-meta" id="outdoorCondition">Đang tải thời tiết ngoài trời...</div>
+                  </div>
+                </div>
+                <div class="outdoor-right">
+                  <strong class="outdoor-temp mono" id="outdoorTemp">--.-°C</strong>
+                  <span class="outdoor-sub mono" id="outdoorExtra">Ẩm --% · Gió --</span>
+                </div>
               </div>
             </div>
           </div>
@@ -491,6 +513,32 @@
     </form>
   </dialog>
 
-  <script type="module" src="/app.js?v=9"></script>
+  <!-- DIALOG 4: PICK OUTDOOR WEATHER LOCALITY -->
+  <dialog id="weatherDialog" closedby="any" aria-labelledby="weatherDialogTitle">
+    <div class="dialog-head">
+      <h1 id="weatherDialogTitle">Chọn địa phương thời tiết ngoài trời</h1>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Đóng hộp thoại">✕</button>
+      </form>
+    </div>
+    <div class="modal-form">
+      <button type="button" id="btnLocateMe" class="btn btn-light">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+        <span>Tự động lấy vị trí hiện tại (GPS)</span>
+      </button>
+
+      <form id="citySearchForm" class="city-search-row">
+        <input type="search" id="citySearchInput" placeholder="Nhập tỉnh, thành phố hoặc huyện (VD: Bắc Giang, Biên Hòa)..." autofocus>
+        <button type="submit" class="btn btn-subtle btn-sm">Tìm</button>
+      </form>
+
+      <div id="citySearchResults" class="city-results" hidden></div>
+
+      <div class="muted" style="margin-top: 2px;">Chọn nhanh tỉnh / thành phố phổ biến:</div>
+      <div id="cityPresetsGrid" class="city-presets-grid"></div>
+    </div>
+  </dialog>
+
+  <script type="module" src="/app.js?v=10"></script>
 </body>
 </html>

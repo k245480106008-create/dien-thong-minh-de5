@@ -19,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .db import can_user_control_device, get_conn, get_full_state_for_user, init_database
 from .iot import IoTBridge
+from .weather import PRESET_CITIES, fetch_outdoor_weather, search_locations
 
 PUBLIC_DIR = Path(__file__).resolve().parent.parent / "public"
 PORT = int(os.getenv("PORT", "3000"))
@@ -145,6 +146,23 @@ def api_state(request: Request) -> dict[str, Any]:
             "publicUrl": public_url,
         },
     }
+
+
+@app.get("/api/weather")
+def api_weather(lat: float = 21.0285, lon: float = 105.8542, city: str = "Hà Nội") -> dict[str, Any]:
+    try:
+        data = fetch_outdoor_weather(lat, lon, city)
+        return {**data, "presets": PRESET_CITIES}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Không tải được dữ liệu thời tiết: {exc}")
+
+
+@app.get("/api/weather/search")
+def api_weather_search(q: str = "") -> dict[str, Any]:
+    try:
+        return {"results": search_locations(q)}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Không tìm được địa phương: {exc}")
 
 
 @app.get("/api/qr")
