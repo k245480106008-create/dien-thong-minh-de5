@@ -106,9 +106,11 @@ void setup() {
   }
 
   Serial.print("Dang ket noi WiFi");
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  WiFi.mode(WIFI_STA);
+  // Trên Wokwi cần chỉ định kênh 6 để bắt sóng Wokwi-GUEST ngay trong ~1 giây
+  WiFi.begin(WIFI_SSID, WIFI_PASS, 6);
   while (WiFi.status() != WL_CONNECTED) {
-    delay(300);
+    delay(250);
     Serial.print(".");
   }
   Serial.println("\nWiFi da ket noi! IP: " + WiFi.localIP().toString());
