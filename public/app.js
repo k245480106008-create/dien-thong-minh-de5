@@ -1024,20 +1024,62 @@ function bindEvents() {
     }
   });
 
-  document.getElementById('btnLocateMe').addEventListener('click', () => {
+  document.getElementById('btnLocateMe').addEventListener('click', async () => {
+    const locateByIpFallback = async () => {
+      try {
+        const loc = await apiFetch('/api/weather/locate');
+        await pickCity(loc.name, loc.lat, loc.lon);
+        showToast(`Đã nhận vị trí theo mạng: ${loc.name}`);
+        return true;
+      } catch {}
+      try {
+        const res = await fetch('https://get.geojs.io/v1/ip/geo.json');
+        if (!res.ok) throw new Error();
+        const geo = await res.json();
+        const vnMap = {
+          Hanoi: 'Hà Nội',
+          'Ho Chi Minh City': 'TP. Hồ Chí Minh',
+          'Da Nang': 'Đà Nẵng',
+          Haiphong: 'Hải Phòng',
+          'Can Tho': 'Cần Thơ',
+          'Thai Nguyen': 'Thái Nguyên',
+          'Bac Ninh': 'Bắc Ninh',
+          'Da Lat': 'Đà Lạt',
+          Hue: 'Huế',
+        };
+        const rawCity = geo.city || geo.region || 'Vị trí của bạn';
+        const name = vnMap[rawCity] || rawCity;
+        await pickCity(name, Number(geo.latitude), Number(geo.longitude));
+        showToast(`Đã nhận vị trí của bạn: ${name}`);
+        return true;
+      } catch {
+        showToast('Không tự định vị được – bạn hãy chọn tỉnh/thành bên dưới');
+        return false;
+      }
+    };
+
+    showToast('Đang tự động xác định vị trí...');
     if (!navigator.geolocation) {
-      showToast('Thiết bị không hỗ trợ định vị GPS');
+      await locateByIpFallback();
       return;
     }
-    showToast('Đang xác định vị trí GPS...');
+
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const lat = pos.coords.latitude;
         const lon = pos.coords.longitude;
-        await pickCity('Vị trí của bạn', lat, lon);
+        let name = 'Vị trí của bạn';
+        try {
+          const rev = await apiFetch(`/api/weather/locate?lat=${lat}&lon=${lon}`);
+          if (rev?.name) name = rev.name;
+        } catch {}
+        await pickCity(name, lat, lon);
+        showToast(`Đã cập nhật vị trí GPS: ${name}`);
       },
-      () => showToast('Bạn chưa cấp quyền vị trí – hãy chọn tỉnh/thành bên dưới'),
-      { timeout: 8000 }
+      async () => {
+        await locateByIpFallback();
+      },
+      { timeout: 5000, maximumAge: 300000 }
     );
   });
 }

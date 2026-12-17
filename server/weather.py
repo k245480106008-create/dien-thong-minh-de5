@@ -146,6 +146,42 @@ def fetch_outdoor_weather(lat: float, lon: float, city: str = "Hà Nội") -> di
     raise RuntimeError(str(last_err or "Không kết nối được máy chủ thời tiết"))
 
 
+def reverse_geocode_city(lat: float, lon: float) -> str:
+    try:
+        params = urllib.parse.urlencode(
+            {"latitude": round(lat, 4), "longitude": round(lon, 4), "localityLanguage": "vi"}
+        )
+        raw = _http_get_json(f"https://api.bigdatacloud.net/data/reverse-geocode-client?{params}", timeout=5.0)
+        city = raw.get("city") or raw.get("locality") or raw.get("principalSubdivision")
+        if city:
+            return str(city)
+    except Exception:
+        pass
+    return "Vị trí của bạn"
+
+
+def locate_by_ip(client_ip: str = "") -> dict[str, Any]:
+    ip_part = f"/{urllib.parse.quote(client_ip)}" if client_ip and not client_ip.startswith(("127.", "10.", "192.168.")) else ""
+    raw = _http_get_json(f"https://get.geojs.io/v1/ip/geo{ip_part}.json", timeout=5.0)
+    lat = float(raw["latitude"])
+    lon = float(raw["longitude"])
+    raw_city = raw.get("city") or raw.get("region") or ""
+    city = reverse_geocode_city(lat, lon) if not raw_city else str(raw_city)
+    # Friendly Vietnamese names for common ASCII city strings
+    vn_map = {
+        "Hanoi": "Hà Nội",
+        "Ho Chi Minh City": "TP. Hồ Chí Minh",
+        "Da Nang": "Đà Nẵng",
+        "Haiphong": "Hải Phòng",
+        "Can Tho": "Cần Thơ",
+        "Thai Nguyen": "Thái Nguyên",
+        "Bac Ninh": "Bắc Ninh",
+        "Da Lat": "Đà Lạt",
+        "Hue": "Huế",
+    }
+    return {"name": vn_map.get(city, city), "lat": lat, "lon": lon}
+
+
 def search_locations(query: str) -> list[dict[str, Any]]:
     q = query.strip()
     if not q:

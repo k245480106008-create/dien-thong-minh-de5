@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .db import can_user_control_device, get_conn, get_full_state_for_user, init_database
 from .iot import IoTBridge
-from .weather import PRESET_CITIES, fetch_outdoor_weather, search_locations
+from .weather import PRESET_CITIES, fetch_outdoor_weather, locate_by_ip, reverse_geocode_city, search_locations
 
 PUBLIC_DIR = Path(__file__).resolve().parent.parent / "public"
 PORT = int(os.getenv("PORT", "3000"))
@@ -163,6 +163,18 @@ def api_weather_search(q: str = "") -> dict[str, Any]:
         return {"results": search_locations(q)}
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Không tìm được địa phương: {exc}")
+
+
+@app.get("/api/weather/locate")
+def api_weather_locate(request: Request, lat: float | None = None, lon: float | None = None) -> dict[str, Any]:
+    try:
+        if lat is not None and lon is not None:
+            return {"name": reverse_geocode_city(lat, lon), "lat": lat, "lon": lon}
+        fwd = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        client_ip = fwd or (request.client.host if request.client else "")
+        return locate_by_ip(client_ip)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Không định vị được vị trí: {exc}")
 
 
 @app.get("/api/qr")
