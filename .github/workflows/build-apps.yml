@@ -1,4 +1,4 @@
-name: Build Windows EXE (Python) and Android APK
+name: Build Windows Installer (EXE) and Android APK
 
 on:
   workflow_dispatch:
@@ -30,21 +30,40 @@ jobs:
           python -m pip install --upgrade pip
           pip install pywebview pyinstaller
 
-      - name: Build standalone Windows EXE from Python
+      - name: Build Python Desktop App (onedir for instant startup)
         run: |
-          pyinstaller --noconfirm --onefile --windowed `
-            --name DienThongMinh-Windows `
+          pyinstaller --noconfirm --onedir --windowed `
+            --name DienThongMinh `
             --icon desktop_py/app.ico `
             --collect-all webview `
             --collect-all pythonnet `
             --collect-all clr_loader `
             desktop_py/app.py
 
-      - name: Upload Windows EXE artifact
+      - name: Build Windows Setup Wizard with Inno Setup
+        run: |
+          $iscc = Get-Command iscc.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          if (-not $iscc) {
+            $candidates = @(
+              "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+              "C:\Program Files\Inno Setup 6\ISCC.exe"
+            )
+            $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc desktop_py/installer.iss
+          Copy-Item "release-installer/DienThongMinh-Setup.exe" "release-installer/DienThongMinh-Windows.exe" -Force
+
+      - name: Upload Windows Installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: windows-exe
-          path: dist/DienThongMinh-Windows.exe
+          name: windows-installer
+          path: |
+            release-installer/DienThongMinh-Setup.exe
+            release-installer/DienThongMinh-Windows.exe
           if-no-files-found: error
 
   build-android:
@@ -98,10 +117,10 @@ jobs:
     needs: [build-windows, build-android]
     runs-on: ubuntu-latest
     steps:
-      - name: Download Windows EXE
+      - name: Download Windows Installer
         uses: actions/download-artifact@v4
         with:
-          name: windows-exe
+          name: windows-installer
           path: release-files
 
       - name: Download Android APK
@@ -115,10 +134,20 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release view latest-apps -R "${{ github.repository }}" >/dev/null 2>&1; then
-            gh release upload latest-apps release-files/DienThongMinh-Windows.exe release-files/DienThongMinh-Android.apk --clobber -R "${{ github.repository }}"
+            gh release upload latest-apps \
+              release-files/DienThongMinh-Setup.exe \
+              release-files/DienThongMinh-Windows.exe \
+              release-files/DienThongMinh-Android.apk \
+              --clobber -R "${{ github.repository }}"
+            gh release edit latest-apps -R "${{ github.repository }}" \
+              --title "Ứng dụng Nhà Thông Minh IoT (Bộ cài Windows Setup .exe & Android .apk)" \
+              --notes "Bộ cài đặt chuẩn Windows (DienThongMinh-Setup.exe: chọn thư mục, tạo icon Desktop, Start Menu, khởi động cùng Windows & gỡ cài đặt) và Android (DienThongMinh-Android.apk). Tự động đồng bộ giao diện mới nhất từ https://dien-thong-minh-de5.onrender.com."
           else
-            gh release create latest-apps release-files/DienThongMinh-Windows.exe release-files/DienThongMinh-Android.apk \
+            gh release create latest-apps \
+              release-files/DienThongMinh-Setup.exe \
+              release-files/DienThongMinh-Windows.exe \
+              release-files/DienThongMinh-Android.apk \
               -R "${{ github.repository }}" \
-              --title "Ứng dụng Điện Thông Minh (Windows .exe & Android .apk)" \
-              --notes "Bản cài đặt độc lập cho Windows (.exe build bằng Python PyWebView) và Android (.apk). Tự động đồng bộ theo giao diện web mới nhất tại https://dien-thong-minh-de5.onrender.com."
+              --title "Ứng dụng Nhà Thông Minh IoT (Bộ cài Windows Setup .exe & Android .apk)" \
+              --notes "Bộ cài đặt chuẩn Windows (DienThongMinh-Setup.exe: chọn thư mục, tạo icon Desktop, Start Menu, khởi động cùng Windows & gỡ cài đặt) và Android (DienThongMinh-Android.apk). Tự động đồng bộ giao diện mới nhất từ https://dien-thong-minh-de5.onrender.com."
           fi
