@@ -1,276 +1,237 @@
 <!doctype html>
-<html lang="vi" data-theme="daylight">
+<html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <script>
-    try {
-      var savedTheme = localStorage.getItem('smarthome_theme') || 'daylight';
-      document.documentElement.dataset.theme = savedTheme;
-    } catch (e) {}
-  </script>
-  <meta name="theme-color" content="#F3F2EE">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0E0F12">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>Điện Thông Minh – Hệ Thống Điều Khiển IoT</title>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Nhà Thông Minh – Điều Khiển IoT</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <div class="app-shell">
-    <!-- Desktop Sidebar -->
-    <aside class="rail" aria-label="Điều hướng chính">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-        </div>
-        <div>
-          <div class="brand-name">Nhà Thông Minh</div>
-          <div class="brand-sub">Hệ thống điện IoT</div>
-        </div>
+    <!-- Narrow Wall-Console Icon Rail (Desktop) -->
+    <aside class="dock-rail" aria-label="Điều hướng chính">
+      <div class="dock-brand" title="Nhà Thông Minh IoT">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
       </div>
 
-      <div class="rail-summary" aria-label="Tóm tắt trạng thái">
-        <div class="summary-row">
-          <span>Đang hoạt động</span>
-          <strong id="railActiveCount" class="mono">0 / 0</strong>
-        </div>
-        <div class="summary-row">
-          <span>Công suất hiện tại</span>
-          <strong id="railPowerWatts" class="mono">0 W</strong>
-        </div>
-        <div class="summary-row">
-          <span>Trạng thái</span>
-          <span id="railSyncBadge" class="sync-tag is-live">Đã kết nối</span>
-        </div>
-      </div>
-
-      <nav class="rail-nav" aria-label="Chức năng">
-        <button type="button" class="nav-btn is-active" data-tab="control">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-          <span>Điều khiển nhà</span>
+      <nav class="dock-nav" aria-label="Mục chức năng">
+        <button type="button" class="dock-btn is-active" data-tab="control" title="Điều khiển nhà" aria-label="Điều khiển nhà">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><rect x="14" y="3" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><rect x="3" y="14" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><rect x="14" y="14" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>
+          <span>Nhà</span>
         </button>
-        <button type="button" class="nav-btn" data-tab="automation">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          <span>Hẹn giờ &amp; Tự động</span>
+        <button type="button" class="dock-btn" data-tab="automation" title="Hẹn giờ & Tự động" aria-label="Hẹn giờ và Tự động">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+          <span>Tự động</span>
         </button>
-        <button type="button" class="nav-btn" data-tab="hardware">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          <span>Mạch ESP32</span>
+        <button type="button" class="dock-btn" data-tab="hardware" title="Mạch ESP32 & MQTT" aria-label="Mạch ESP32 và MQTT">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+          <span>ESP32</span>
         </button>
-        <button type="button" class="nav-btn" data-tab="logs">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <button type="button" class="dock-btn" data-tab="logs" title="Nhật ký hoạt động" aria-label="Nhật ký hoạt động">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
           <span>Nhật ký</span>
         </button>
       </nav>
 
-      <div class="rail-footer">
-        <button type="button" id="openQrDesktop" class="btn btn-primary btn-block">
-          Tải App &amp; Mã QR
-        </button>
-        <div class="rail-downloads">
-          <a class="btn btn-subtle btn-sm" href="https://github.com/k245480106008-create/dien-thong-minh-de5/releases/download/latest-apps/DienThongMinh-Windows.exe" target="_blank" rel="noopener">Windows .exe</a>
-          <a class="btn btn-subtle btn-sm" href="https://github.com/k245480106008-create/dien-thong-minh-de5/releases/download/latest-apps/DienThongMinh-Android.apk" target="_blank" rel="noopener">Android .apk</a>
-        </div>
-        <button type="button" id="installAppBtn" class="btn btn-subtle btn-block" hidden>
-          Cài ra màn hình
+      <div class="dock-footer">
+        <button type="button" id="openQrDesktop" class="dock-btn" title="Tải App (.exe / .apk) & Mã QR" aria-label="Tải App và Mã QR">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3zM14 20h3v1h-3zM20 14h1v3h-1z" fill="currentColor"/></svg>
+          <span>Tải App</span>
         </button>
       </div>
     </aside>
 
-    <!-- Main Workspace -->
+    <!-- Main Spatial Workspace -->
     <div class="workspace">
       <header class="topbar">
         <div class="topbar-left">
-          <h1 id="pageTitle">Điều khiển nhà</h1>
-          <div class="live-inline">
-            <span class="dot-live" id="liveDot"></span>
-            <span id="liveCaption">Đồng bộ thời gian thực qua MQTT</span>
+          <div class="title-row">
+            <h1 id="pageTitle">Nhà của Minh</h1>
+            <span class="live-chip" id="railSyncBadge">
+              <span class="dot-live" id="liveDot"></span>
+              <span id="liveCaption">Trực tuyến · MQTT</span>
+            </span>
+          </div>
+          <div class="sub-clock">
+            <span id="greetingText">Chào buổi chiều</span>
+            <span>·</span>
+            <span id="liveClock" class="mono">--:--</span>
+            <span>·</span>
+            <span id="railActiveCount" class="mono">0 / 0 đang bật</span>
           </div>
         </div>
 
         <div class="topbar-actions">
-          <!-- 3-Theme Studio Switcher -->
-          <div class="theme-picker" role="group" aria-label="Chọn giao diện màu">
-            <button type="button" class="theme-pill" data-set-theme="daylight" title="Sáng ấm (Gốm sứ)">
-              <span class="swatch swatch-day"></span>
-              <span class="theme-pill-label">Sáng ấm</span>
-            </button>
-            <button type="button" class="theme-pill" data-set-theme="charcoal" title="Tối trầm (Đá phiến)">
-              <span class="swatch swatch-dark"></span>
-              <span class="theme-pill-label">Tối trầm</span>
-            </button>
-            <button type="button" class="theme-pill" data-set-theme="sage" title="Xanh rêu (Nội thất)">
-              <span class="swatch swatch-sage"></span>
-              <span class="theme-pill-label">Xanh rêu</span>
-            </button>
-          </div>
-
           <label class="user-switcher" aria-label="Chọn tài khoản phân quyền">
             <span class="sr-only">Tài khoản</span>
             <select id="userSelect"></select>
           </label>
 
-          <button type="button" id="openQrMobile" class="icon-btn" aria-label="Hiện mã QR kết nối điện thoại" title="Tải App & Mã QR">
+          <button type="button" id="btnAddDeviceTop" class="btn btn-glass btn-sm" title="Thêm thiết bị điện mới">
+            + Thiết bị
+          </button>
+
+          <button type="button" id="openQrMobile" class="icon-btn" aria-label="Tải ứng dụng và mã QR" title="Tải .exe / .apk & Mã QR">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3zM14 20h3v1h-3zM20 14h1v3h-1z" fill="currentColor"/></svg>
           </button>
         </div>
       </header>
 
       <main class="content">
-        <!-- TAB 1: CONTROL -->
+        <!-- TAB 1: SPATIAL HOME CONTROL -->
         <section id="tab-control" class="tab-panel is-active" aria-label="Bảng điều khiển thiết bị điện">
-          <!-- Clean Overview Row: Home Status + Architectural Floorplan -->
-          <div class="overview-grid">
-            <!-- Left: Editorial Home Summary Card -->
-            <div class="summary-card">
-              <div class="summary-header">
-                <div>
-                  <div id="greetingText" class="summary-greeting">Chào buổi chiều, Nguyễn Minh</div>
-                  <div class="summary-meta-line">
-                    <span id="liveClock" class="mono">--:--</span>
-                    <span class="sep">·</span>
-                    <span id="tempAlertChip" class="env-status">Nhiệt độ dễ chịu</span>
-                  </div>
-                </div>
-                <button type="button" id="btnHouseOff" class="btn btn-danger btn-sm" title="Tắt toàn bộ thiết bị điện trong nhà">
-                  <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 2v10m6.36-6.36a9 9 0 1 1-12.72 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <!-- TOP BENTO: Immersive Room Stage + Sculpted Nest Climate Dial -->
+          <div class="top-bento">
+            <!-- Photographic Architectural Room Hero -->
+            <div class="room-stage" id="roomStage">
+              <img id="stagePhoto" class="stage-photo" src="/rooms/living.jpg" alt="Không gian phòng đang điều khiển">
+              <div class="stage-scrim" aria-hidden="true"></div>
+
+              <div class="stage-top">
+                <div class="stage-rooms" id="roomTabs" role="tablist" aria-label="Chọn khu vực phòng"></div>
+                <button type="button" id="btnHouseOff" class="btn-kill-all" title="Tắt toàn bộ thiết bị điện trong nhà">
+                  <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 2v10m6.36-6.36a9 9 0 1 1-12.72 0" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>
                   <span>Tắt tất cả nhà</span>
                 </button>
               </div>
 
-              <!-- 3 Crisp Stat Tiles -->
-              <div class="kpi-row">
-                <div class="kpi-box">
-                  <span class="kpi-label">Công suất tải</span>
-                  <strong class="kpi-value mono" id="powerValue">0 W</strong>
-                  <span class="kpi-sub" id="activeSummary">0 / 0 đang bật</span>
+              <div class="stage-bottom">
+                <div>
+                  <div class="stage-kicker" id="stageKicker">Toàn bộ ngôi nhà</div>
+                  <h2 class="stage-title" id="stageTitle">Phòng khách &amp; Các khu vực</h2>
+                  <div class="stage-stats">
+                    <span class="glass-pill mono" id="stageActivePill">0 / 4 đang bật</span>
+                    <span class="glass-pill mono" id="powerValue">0 W</span>
+                    <span class="glass-pill" id="tempAlertChip">Nhiệt độ ổn định</span>
+                  </div>
                 </div>
-                <div class="kpi-box">
-                  <span class="kpi-label">Nhiệt độ phòng</span>
-                  <strong class="kpi-value mono" id="tempValue">--.-°C</strong>
-                  <span class="kpi-sub">Cảm biến DHT22</span>
+                <div class="stage-room-actions">
+                  <button type="button" id="btnAllOn" class="btn btn-glass btn-sm" hidden>Bật cả phòng</button>
+                  <button type="button" id="btnAllOff" class="btn btn-glass btn-sm" hidden>Tắt cả phòng</button>
                 </div>
-                <div class="kpi-box">
-                  <span class="kpi-label">Độ ẩm</span>
-                  <strong class="kpi-value mono" id="humValue">--%</strong>
-                  <span class="kpi-sub" id="estCostValue">0 ₫/ngày</span>
+              </div>
+            </div>
+
+            <!-- Sculpted Brushed-Metal Climate Rotary Dial (Nest / Aqara style) -->
+            <div class="climate-card" aria-label="Cảm biến nhiệt độ và độ ẩm phòng">
+              <div class="card-head-row">
+                <div>
+                  <h2>Khí hậu trong phòng</h2>
+                  <span class="muted">Cảm biến DHT22 · Tự bật quạt &gt; 32°C</span>
+                </div>
+                <span class="hum-badge mono" id="humValue">--%</span>
+              </div>
+
+              <div class="dial-shell">
+                <svg class="dial-svg" viewBox="0 0 220 220" aria-hidden="true">
+                  <!-- Outer recessed bezel -->
+                  <circle cx="110" cy="110" r="96" class="dial-bezel"/>
+                  <!-- Tick marks container populated cleanly by JS -->
+                  <g id="dialTicks"></g>
+                  <!-- Active temperature arc -->
+                  <circle cx="110" cy="110" r="76" class="dial-track" stroke-dasharray="358 478" stroke-dashoffset="0" transform="rotate(135 110 110)"/>
+                  <circle cx="110" cy="110" r="76" class="dial-progress" id="dialArc" stroke-dasharray="358 478" stroke-dashoffset="180" transform="rotate(135 110 110)"/>
+                  <!-- Brushed dark center disc -->
+                  <circle cx="110" cy="110" r="60" class="dial-core"/>
+                </svg>
+                <div class="dial-center">
+                  <span class="dial-label">DHT22 LIVE</span>
+                  <strong class="dial-temp mono" id="tempValue">--.-°</strong>
+                  <span class="dial-threshold" id="dialModeText">Ngưỡng quạt 32°C</span>
                 </div>
               </div>
 
-              <!-- Subtle Clean Load Trend -->
-              <div class="trend-strip">
-                <div class="trend-top">
-                  <span class="kpi-label">Mức sử dụng điện</span>
-                  <span class="mono trend-pct" id="loadPctLabel">0%</span>
+              <div class="dial-footer">
+                <button type="button" class="dial-step-btn" id="btnTempCool" title="Giảm nhiệt độ thử nghiệm (24°C)">24°C · Mát</button>
+                <button type="button" class="dial-step-btn" id="btnTempNormal" title="Nhiệt độ thường (29°C)">29°C · Ổn</button>
+                <button type="button" class="dial-step-btn is-hot-btn" id="btnTempHot" title="Thử trời nóng 35°C kích hoạt quạt">35°C · Nóng</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- LOWER ASYMMETRIC BENTO: Apple-Home Device Tiles + Energy Analytics & Scenes -->
+          <div class="lower-bento">
+            <div class="devices-column">
+              <div class="section-head">
+                <div>
+                  <h2>Thiết bị điện trong khu vực</h2>
+                  <span class="muted" id="activeSummary">Chạm vào thẻ để bật hoặc tắt tức thì</span>
+                </div>
+                <button type="button" id="btnAddDevice" class="btn btn-subtle btn-sm">+ Thêm thiết bị</button>
+              </div>
+              <div id="deviceGrid" class="device-grid"></div>
+            </div>
+
+            <div class="side-column">
+              <!-- Energy Bar Chart Card -->
+              <div class="analytics-card">
+                <div class="card-head-row">
+                  <div>
+                    <h2>Điện năng tiêu thụ</h2>
+                    <span class="muted">Ước tính hôm nay</span>
+                  </div>
+                  <strong class="cost-big mono" id="estCostValue">0 ₫</strong>
+                </div>
+
+                <div class="bar-chart" id="energyBarChart" aria-label="Biểu đồ công suất điện theo thời gian"></div>
+
+                <div class="load-meta-row">
+                  <span class="muted">Mức tải hiện tại</span>
+                  <strong class="mono" id="railPowerWatts">0 W</strong>
                 </div>
                 <div class="load-bar-track">
                   <div class="load-bar-fill" id="powerBarFill" style="width: 0%"></div>
                 </div>
-                <svg class="sparkline-svg" viewBox="0 0 220 34" preserveAspectRatio="none" aria-hidden="true">
-                  <path id="sparkArea" class="spark-area" d="M0 32 L220 32 Z" />
-                  <path id="sparkLine" class="spark-line" d="M0 32 L220 32" />
-                </svg>
               </div>
-            </div>
 
-            <!-- Right: Clean Architectural 2D Floorplan -->
-            <div class="floorplan-card" aria-label="Sơ đồ mặt bằng nhà">
-              <div class="card-head-inline">
-                <div>
-                  <h2>Mặt bằng chiếu sáng</h2>
-                  <p class="muted">Chạm vào phòng để xem nhanh thiết bị</p>
+              <!-- 2x2 Tactile Scene Tiles -->
+              <div class="scenes-panel">
+                <div class="card-head-row">
+                  <h2>Ngữ cảnh nhanh</h2>
+                  <span class="muted">1 chạm</span>
+                </div>
+                <div class="scenes-grid">
+                  <button type="button" class="scene-tile" data-scene="ve-nha">
+                    <span class="scene-ico is-amber">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20h-6v-6H9v6H3v-9.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+                    </span>
+                    <strong>Về nhà</strong>
+                    <small>Đèn khách &amp; cổng</small>
+                  </button>
+                  <button type="button" class="scene-tile" data-scene="thu-gian">
+                    <span class="scene-ico is-sky">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.5 10.9c.7.5 1.2 1.3 1.3 2.1h4.4c.1-.8.6-1.6 1.3-2.1A6 6 0 0 0 12 3zM9.5 20h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                    </span>
+                    <strong>Thư giãn</strong>
+                    <small>Đèn &amp; quạt khách</small>
+                  </button>
+                  <button type="button" class="scene-tile" data-scene="di-ngu">
+                    <span class="scene-ico is-violet">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+                    </span>
+                    <strong>Đi ngủ</strong>
+                    <small>Chỉ bật đèn ngủ</small>
+                  </button>
+                  <button type="button" class="scene-tile" data-scene="ra-ngoai">
+                    <span class="scene-ico is-rose">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10m6.36-6.36a9 9 0 1 1-12.72 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                    </span>
+                    <strong>Ra ngoài</strong>
+                    <small>Tắt toàn bộ nhà</small>
+                  </button>
                 </div>
               </div>
-
-              <svg class="floorplan-svg" viewBox="0 0 360 224" role="img" aria-label="Sơ đồ 3 khu vực trong nhà">
-                <!-- Outer Architectural Wall -->
-                <rect x="6" y="6" width="348" height="212" rx="14" class="fp-outer"/>
-
-                <!-- Room 1: Phòng khách -->
-                <g class="fp-room" id="fp-room-1" data-fp-room="1" tabindex="0">
-                  <rect x="14" y="14" width="204" height="132" rx="8" class="fp-cell"/>
-                  <!-- Door swing arc -->
-                  <path d="M 110 146 A 20 20 0 0 1 130 126" class="fp-door-arc"/>
-                  <!-- Furniture outlines -->
-                  <rect x="28" y="106" width="68" height="24" rx="4" class="fp-furniture"/>
-                  <rect x="118" y="110" width="36" height="16" rx="3" class="fp-furniture"/>
-                  <!-- Lamp -->
-                  <circle cx="62" cy="64" r="14" class="fp-lamp-ring"/>
-                  <circle cx="62" cy="64" r="5" class="fp-lamp-dot"/>
-                  <!-- Fan -->
-                  <g class="fp-fan-group" id="fp-fan-1" transform="translate(162, 66)">
-                    <circle r="14" class="fp-fan-ring"/>
-                    <path class="fp-fan-blades" d="M0 -10 C3.5 -10 4.5 -3.5 0 0 C-4.5 -3.5 -3.5 -10 0 -10 M10 0 C10 3.5 3.5 4.5 0 0 C3.5 -4.5 10 -3.5 10 0 M0 10 C-3.5 10 -4.5 3.5 0 0 C4.5 3.5 3.5 10 0 10 M-10 0 C-10 -3.5 -3.5 -4.5 0 0 C-3.5 4.5 -10 3.5 -10 0"/>
-                  </g>
-                  <text x="26" y="34" class="fp-title">Phòng khách</text>
-                  <text x="26" y="138" class="fp-sub" id="fp-sub-1">Đang tắt</text>
-                </g>
-
-                <!-- Room 2: Phòng ngủ -->
-                <g class="fp-room" id="fp-room-2" data-fp-room="2" tabindex="0">
-                  <rect x="224" y="14" width="122" height="132" rx="8" class="fp-cell"/>
-                  <rect x="248" y="84" width="74" height="46" rx="5" class="fp-furniture"/>
-                  <rect x="256" y="90" width="24" height="11" rx="2" class="fp-pillow"/>
-                  <rect x="288" y="90" width="24" height="11" rx="2" class="fp-pillow"/>
-                  <circle cx="285" cy="56" r="14" class="fp-lamp-ring"/>
-                  <circle cx="285" cy="56" r="5" class="fp-lamp-dot"/>
-                  <text x="236" y="34" class="fp-title">Phòng ngủ</text>
-                  <text x="236" y="138" class="fp-sub" id="fp-sub-2">Đang tắt</text>
-                </g>
-
-                <!-- Room 3: Sân & Cổng -->
-                <g class="fp-room" id="fp-room-3" data-fp-room="3" tabindex="0">
-                  <rect x="14" y="152" width="332" height="58" rx="8" class="fp-cell"/>
-                  <line x1="146" y1="210" x2="214" y2="210" class="fp-gate"/>
-                  <circle cx="180" cy="181" r="13" class="fp-lamp-ring"/>
-                  <circle cx="180" cy="181" r="5" class="fp-lamp-dot"/>
-                  <text x="26" y="176" class="fp-title">Sân &amp; Cổng</text>
-                  <text x="26" y="196" class="fp-sub" id="fp-sub-3">Đang tắt</text>
-                </g>
-              </svg>
             </div>
           </div>
-
-          <!-- Compact Horizontal Scenes Row -->
-          <div class="scenes-bar" aria-label="Ngữ cảnh nhanh">
-            <span class="scenes-label">Ngữ cảnh</span>
-            <div class="scenes-list">
-              <button type="button" class="scene-pill" data-scene="ve-nha">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20h-6v-6H9v6H3v-9.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-                <span>Về nhà</span>
-              </button>
-              <button type="button" class="scene-pill" data-scene="thu-gian">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.5 10.9c.7.5 1.2 1.3 1.3 2.1h4.4c.1-.8.6-1.6 1.3-2.1A6 6 0 0 0 12 3zM9.5 20h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                <span>Thư giãn</span>
-              </button>
-              <button type="button" class="scene-pill" data-scene="di-ngu">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-                <span>Đi ngủ</span>
-              </button>
-              <button type="button" class="scene-pill" data-scene="ra-ngoai">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10m6.36-6.36a9 9 0 1 1-12.72 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                <span>Ra ngoài</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Room Tabs + Device Controls -->
-          <div class="section-head">
-            <div class="room-tabs-bar" id="roomTabs" role="tablist" aria-label="Chọn phòng"></div>
-            <div class="toolbar-right">
-              <button type="button" id="btnAllOn" class="btn btn-subtle btn-sm" hidden>Bật phòng này</button>
-              <button type="button" id="btnAllOff" class="btn btn-subtle btn-sm" hidden>Tắt phòng này</button>
-              <button type="button" id="btnAddDevice" class="btn btn-primary btn-sm">+ Thêm thiết bị</button>
-            </div>
-          </div>
-
-          <!-- Tactile Device Tiles -->
-          <div id="deviceGrid" class="device-grid"></div>
         </section>
 
         <!-- TAB 2: AUTOMATION & PERMISSIONS -->
@@ -280,9 +241,9 @@
               <div class="panel-head">
                 <div>
                   <h2>Lịch hẹn giờ bật / tắt</h2>
-                  <p class="muted">Tự động thực hiện đúng khung giờ cài đặt hàng ngày.</p>
+                  <p class="muted">Hệ thống tự gửi lệnh đúng khung giờ hàng ngày.</p>
                 </div>
-                <button type="button" id="btnAddSchedule" class="btn btn-primary btn-sm">+ Thêm lịch</button>
+                <button type="button" id="btnAddSchedule" class="btn btn-light btn-sm">+ Thêm lịch</button>
               </div>
               <div id="scheduleList" class="stack-list"></div>
             </div>
@@ -291,7 +252,7 @@
               <div class="panel-head">
                 <div>
                   <h2>Kịch bản tự động theo cảm biến</h2>
-                  <p class="muted">Tự bật hoặc tắt thiết bị khi DHT22 vượt ngưỡng.</p>
+                  <p class="muted">Tự động phản ứng khi DHT22 vượt ngưỡng cài đặt.</p>
                 </div>
               </div>
               <div id="ruleList" class="stack-list"></div>
@@ -301,8 +262,8 @@
           <div class="panel-box" id="permissionPanel" style="margin-top: 16px;">
             <div class="panel-head">
               <div>
-                <h2>Phân quyền theo phòng</h2>
-                <p class="muted">Chủ nhà bật hoặc tắt quyền điều khiển từng khu vực cho Thành viên.</p>
+                <h2>Phân quyền điều khiển theo phòng (Thành viên)</h2>
+                <p class="muted">Chủ nhà cấp hoặc thu hồi quyền điều khiển từng khu vực.</p>
               </div>
             </div>
             <div id="permissionList" class="perm-grid"></div>
@@ -314,10 +275,10 @@
           <div class="panel-box">
             <div class="panel-head">
               <div>
-                <h2>Mạch ESP32 &amp; Relay 4 kênh</h2>
-                <p class="muted">Bấm nút vật lý hoặc thay đổi nhiệt độ DHT22 để kiểm tra đồng bộ 2 chiều.</p>
+                <h2>Mạch phần cứng ESP32 &amp; Relay 4 kênh</h2>
+                <p class="muted">Bấm nút công tắc vật lý hoặc kéo DHT22 — điện thoại, máy tính &amp; Wokwi cập nhật tức thì.</p>
               </div>
-              <span id="mqttBadge" class="sync-tag">MQTT: Đang kết nối...</span>
+              <span id="mqttBadge" class="live-chip">MQTT: Đang kết nối...</span>
             </div>
 
             <div class="pcb-card">
@@ -335,7 +296,7 @@
                 <div class="dht-simulator">
                   <div class="dht-head">
                     <strong>Cảm biến DHT22 (GPIO 15)</strong>
-                    <span class="pcb-muted">Kéo trên 32°C để tự bật quạt</span>
+                    <span class="pcb-muted">Kéo trên 32°C để kích hoạt quạt</span>
                   </div>
                   <div class="slider-row">
                     <label for="simTempRange">Nhiệt độ: <strong id="simTempOut" class="mono">29.4°C</strong></label>
@@ -353,7 +314,7 @@
 
                 <div class="mqtt-console">
                   <div class="dht-head">
-                    <strong>Gói tin MQTT trực tiếp</strong>
+                    <strong>Luồng gói tin MQTT</strong>
                     <span class="pcb-muted mono">broker.emqx.io:1883</span>
                   </div>
                   <div id="mqttLogFeed" class="mqtt-feed mono"></div>
@@ -368,8 +329,8 @@
           <div class="panel-box">
             <div class="panel-head">
               <div>
-                <h2>Nhật ký hoạt động</h2>
-                <p class="muted">Dữ liệu lưu trong bảng <code>NhatKyHoatDong</code> (SQLite).</p>
+                <h2>Nhật ký điều khiển &amp; đồng bộ</h2>
+                <p class="muted">Lưu trực tiếp vào bảng <code>NhatKyHoatDong</code> (SQLite Python).</p>
               </div>
               <button type="button" id="btnRefreshLogs" class="btn btn-subtle btn-sm">Làm mới</button>
             </div>
@@ -392,10 +353,10 @@
       </main>
     </div>
 
-    <!-- Clean Mobile Bottom Bar -->
+    <!-- Floating Frosted Glass Mobile Dock -->
     <nav class="bottom-nav" aria-label="Điều hướng điện thoại">
       <button type="button" class="bottom-btn is-active" data-tab="control">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="14" y="3" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="14" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="14" y="14" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
         <span>Nhà</span>
       </button>
       <button type="button" class="bottom-btn" data-tab="automation">
@@ -416,7 +377,7 @@
   <!-- Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <!-- DIALOG 1: QR CODE & DOWNLOADS -->
+  <!-- DIALOG 1: QR CODE & APP DOWNLOADS -->
   <dialog id="qrDialog" closedby="any" aria-labelledby="qrDialogTitle">
     <div class="dialog-head">
       <h1 id="qrDialogTitle">Tải ứng dụng &amp; Mã QR</h1>
@@ -433,14 +394,14 @@
         <button type="button" id="btnCopyUrl" class="btn btn-subtle btn-sm">Sao chép</button>
       </div>
       <div class="download-grid">
-        <a class="btn btn-primary btn-sm" href="https://github.com/k245480106008-create/dien-thong-minh-de5/releases/download/latest-apps/DienThongMinh-Android.apk" target="_blank" rel="noopener">
+        <a class="btn btn-light btn-sm" href="https://github.com/k245480106008-create/dien-thong-minh-de5/releases/download/latest-apps/DienThongMinh-Android.apk" target="_blank" rel="noopener">
           Tải Android (.apk)
         </a>
         <a class="btn btn-subtle btn-sm" href="https://github.com/k245480106008-create/dien-thong-minh-de5/releases/download/latest-apps/DienThongMinh-Windows.exe" target="_blank" rel="noopener">
           Tải Windows (.exe)
         </a>
       </div>
-      <p class="muted" style="text-align:center">Quét QR bằng điện thoại hoặc cài bản .apk / .exe — mọi cập nhật giao diện trên web đều tự đồng bộ.</p>
+      <p class="muted" style="text-align:center">Quét QR hoặc tải file .apk / .exe — mọi cập nhật giao diện web sẽ tự động đồng bộ vào app.</p>
     </div>
   </dialog>
 
@@ -484,7 +445,7 @@
       </div>
       <div class="dialog-actions">
         <button type="button" class="btn btn-subtle" data-close-dialog="addDeviceDialog">Hủy</button>
-        <button type="submit" class="btn btn-primary">Lưu thiết bị</button>
+        <button type="submit" class="btn btn-light">Lưu thiết bị</button>
       </div>
     </form>
   </dialog>
@@ -525,7 +486,7 @@
       </label>
       <div class="dialog-actions">
         <button type="button" class="btn btn-subtle" data-close-dialog="addScheduleDialog">Hủy</button>
-        <button type="submit" class="btn btn-primary">Tạo lịch hẹn</button>
+        <button type="submit" class="btn btn-light">Tạo lịch hẹn</button>
       </div>
     </form>
   </dialog>

@@ -1,42 +1,36 @@
 const supportsNativeSwitch = 'switch' in HTMLInputElement.prototype;
+const DIAL_ARC_MAX = 358; // 270deg arc on r=76
 
-const THEME_META_COLORS = {
-  daylight: '#F3F2EE',
-  charcoal: '#131315',
-  sage: '#E9EFEA',
+const ROOM_MEDIA = {
+  all: { img: '/rooms/living.jpg', kicker: 'Toàn bộ ngôi nhà', title: 'Phòng khách & Các khu vực' },
+  1: { img: '/rooms/living.jpg', kicker: 'Tầng 1 · Sinh hoạt chung', title: 'Phòng khách' },
+  2: { img: '/rooms/bedroom.jpg', kicker: 'Tầng 2 · Nghỉ ngơi', title: 'Phòng ngủ chính' },
+  3: { img: '/rooms/gate.jpg', kicker: 'Khu vực ngoài trời', title: 'Sân & Cổng trước' },
 };
 
 const state = {
   userId: Number(localStorage.getItem('smarthome_user_id') || '1'),
-  theme: localStorage.getItem('smarthome_theme') || 'daylight',
   selectedRoomId: 'all',
   activeTab: 'control',
   data: null,
   wsConnected: false,
-  deferredInstallPrompt: null,
-  wattHistory: [20, 40, 40, 65, 40, 40],
+  energySlots: [
+    { label: '06h', w: 40 },
+    { label: '09h', w: 25 },
+    { label: '12h', w: 75 },
+    { label: '15h', w: 40 },
+    { label: '18h', w: 115 },
+    { label: '21h', w: 90 },
+    { label: 'Nay', w: 40, now: true },
+  ],
 };
 
 const TAB_TITLES = {
-  control: 'Điều khiển nhà',
+  control: 'Nhà của Minh',
   automation: 'Hẹn giờ & Tự động',
-  hardware: 'Mạch ESP32',
+  hardware: 'Mạch ESP32 & MQTT',
   logs: 'Nhật ký hoạt động',
 };
-
-function applyTheme(themeName) {
-  const valid = ['daylight', 'charcoal', 'sage'].includes(themeName) ? themeName : 'daylight';
-  state.theme = valid;
-  document.documentElement.dataset.theme = valid;
-  try {
-    localStorage.setItem('smarthome_theme', valid);
-  } catch {}
-  const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) metaTheme.content = THEME_META_COLORS[valid];
-  document.querySelectorAll('[data-set-theme]').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.setTheme === valid);
-  });
-}
 
 function detectClientLabel() {
   const ua = navigator.userAgent || '';
@@ -107,6 +101,25 @@ function switchAttrs(checked) {
   return `type="checkbox" switch${fallbackClass}${checked ? ' checked' : ''}`;
 }
 
+function buildDialTicks() {
+  const g = document.getElementById('dialTicks');
+  if (!g || g.childElementCount > 0) return;
+  const total = 41;
+  const lines = [];
+  for (let i = 0; i < total; i++) {
+    const deg = 135 + (i / (total - 1)) * 270;
+    const rad = (deg * Math.PI) / 180;
+    const r1 = 84;
+    const r2 = i % 5 === 0 ? 92 : 89;
+    const x1 = (110 + Math.cos(rad) * r1).toFixed(1);
+    const y1 = (110 + Math.sin(rad) * r1).toFixed(1);
+    const x2 = (110 + Math.cos(rad) * r2).toFixed(1);
+    const y2 = (110 + Math.sin(rad) * r2).toFixed(1);
+    lines.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="dial-tick" data-tick="${i}" />`);
+  }
+  g.innerHTML = lines.join('');
+}
+
 function updateClockAndGreeting() {
   const now = new Date();
   const h = now.getHours();
@@ -132,9 +145,9 @@ function renderAll() {
   if (!state.data) return;
   updateClockAndGreeting();
   renderUserSelect();
-  renderTelemetry();
-  renderFloorplan();
   renderRoomTabs();
+  renderRoomStage();
+  renderTelemetry();
   renderDevices();
   renderAutomation();
   renderPermissions();
@@ -153,32 +166,36 @@ function renderUserSelect() {
     )
     .join('');
 
-  document.getElementById('btnAddDevice').hidden = user.VaiTro !== 'ChuNha';
-  document.getElementById('permissionPanel').hidden = user.VaiTro !== 'ChuNha';
+  const isOwner = user.VaiTro === 'ChuNha';
+  document.getElementById('btnAddDevice').hidden = !isOwner;
+  document.getElementById('btnAddDeviceTop').hidden = !isOwner;
+  document.getElementById('permissionPanel').hidden = !isOwner;
 }
 
-function renderSparkline(totalWatts, maxWatts) {
-  const last = state.wattHistory[state.wattHistory.length - 1];
-  if (last !== totalWatts) {
-    state.wattHistory.push(totalWatts);
-    if (state.wattHistory.length > 14) state.wattHistory.shift();
+function renderRoomStage() {
+  const { rooms, devices } = state.data;
+  const key = state.selectedRoomId;
+  const roomObj = rooms.find((r) => String(r.MaPhong) === String(key));
+  const media = ROOM_MEDIA[key] || {
+    img: '/rooms/living.jpg',
+    kicker: roomObj?.MoTa || 'Khu vực trong nhà',
+    title: roomObj?.TenPhong || 'Ngôi nhà của tôi',
+  };
+
+  const scopedDevices =
+    key === 'all' ? devices : devices.filter((d) => String(d.MaPhong) === String(key));
+  const activeScoped = scopedDevices.filter((d) => d.TrangThai === 1);
+
+  const stage = document.getElementById('roomStage');
+  const photo = document.getElementById('stagePhoto');
+  if (!photo.src.endsWith(media.img)) {
+    photo.src = media.img;
   }
-  const pts = state.wattHistory;
-  const peak = Math.max(maxWatts, ...pts, 40);
-  const w = 220;
-  const h = 32;
-  const step = w / Math.max(1, pts.length - 1);
+  stage.classList.toggle('is-lit', activeScoped.length > 0);
 
-  const coords = pts.map((v, i) => {
-    const x = +(i * step).toFixed(1);
-    const y = +(h - 3 - (v / peak) * (h - 8)).toFixed(1);
-    return [x, y];
-  });
-
-  const lineD = coords.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y}`).join(' ');
-  const areaD = `${lineD} L${w} ${h} L0 ${h} Z`;
-  document.getElementById('sparkLine').setAttribute('d', lineD);
-  document.getElementById('sparkArea').setAttribute('d', areaD);
+  document.getElementById('stageKicker').textContent = media.kicker;
+  document.getElementById('stageTitle').textContent = media.title;
+  document.getElementById('stageActivePill').textContent = `${activeScoped.length} / ${scopedDevices.length} đang bật`;
 }
 
 function renderTelemetry() {
@@ -189,77 +206,71 @@ function renderTelemetry() {
   const loadPct = Math.min(100, Math.round((totalWatts / maxWatts) * 100));
   const estVnd = Math.round(((totalWatts * 6) / 1000) * 2500);
 
-  document.getElementById('railActiveCount').textContent = `${activeDevices.length} / ${devices.length}`;
-  document.getElementById('railPowerWatts').textContent = `${totalWatts} W`;
+  document.getElementById('railActiveCount').textContent = `${activeDevices.length} / ${devices.length} đang bật`;
+  document.getElementById('railPowerWatts').textContent = `${totalWatts} W (${loadPct}%)`;
   document.getElementById('powerValue').textContent = `${totalWatts} W`;
-  document.getElementById('estCostValue').textContent = `~${estVnd.toLocaleString('vi-VN')} ₫/ngày`;
+  document.getElementById('estCostValue').textContent = `${estVnd.toLocaleString('vi-VN')} ₫`;
   document.getElementById('powerBarFill').style.width = `${loadPct}%`;
-  document.getElementById('loadPctLabel').textContent = `${loadPct}% công suất`;
-  document.getElementById('activeSummary').textContent = `${activeDevices.length} / ${devices.length} đang bật`;
+  document.getElementById('activeSummary').textContent =
+    activeDevices.length > 0
+      ? `${activeDevices.length} thiết bị đang chạy · Chạm thẻ để bật/tắt`
+      : 'Tất cả thiết bị đang tắt · Chạm thẻ để bật';
 
-  renderSparkline(totalWatts, maxWatts);
+  // Energy bar chart (update live current slot)
+  state.energySlots[state.energySlots.length - 1].w = totalWatts;
+  const peakW = Math.max(maxWatts, ...state.energySlots.map((s) => s.w), 60);
+  document.getElementById('energyBarChart').innerHTML = state.energySlots
+    .map((slot) => {
+      const hPct = Math.max(8, Math.round((slot.w / peakW) * 100));
+      return `
+        <div class="bar-col ${slot.now ? 'is-now' : ''}" title="${slot.label}: ${slot.w} W">
+          <div class="bar-track"><div class="bar-fill" style="height:${hPct}%"></div></div>
+          <span class="bar-lbl mono">${slot.label}</span>
+        </div>
+      `;
+    })
+    .join('');
 
   const tempSensor = sensors.find((s) => s.LoaiCB === 'NhietDo');
   const humSensor = sensors.find((s) => s.LoaiCB === 'DoAm');
 
   if (tempSensor) {
     const t = tempSensor.GiaTri;
-    document.getElementById('tempValue').textContent = `${t.toFixed(1)}°C`;
+    const isHot = t > 32;
+    document.getElementById('tempValue').textContent = `${t.toFixed(1)}°`;
+    const ratio = Math.max(0, Math.min(1, (t - 15) / 28));
+    const arc = document.getElementById('dialArc');
+    arc.style.strokeDashoffset = String((DIAL_ARC_MAX * (1 - ratio)).toFixed(1));
+    arc.classList.toggle('is-hot', isHot);
+
+    const litTicks = Math.round(ratio * 41);
+    document.querySelectorAll('#dialTicks .dial-tick').forEach((tick, idx) => {
+      tick.classList.toggle('is-lit', idx < litTicks && !isHot);
+      tick.classList.toggle('is-hot', idx < litTicks && isHot);
+    });
+
     const chip = document.getElementById('tempAlertChip');
-    if (t > 32) {
+    const modeText = document.getElementById('dialModeText');
+    if (isHot) {
       chip.textContent = 'Phòng nóng (> 32°C)';
       chip.classList.add('is-hot');
+      modeText.textContent = 'Đang kích hoạt quạt tự động';
     } else {
       chip.textContent = 'Nhiệt độ dễ chịu';
       chip.classList.remove('is-hot');
+      modeText.textContent = 'Ngưỡng bật quạt 32°C';
     }
+
     document.getElementById('simTempRange').value = String(t);
     document.getElementById('simTempOut').textContent = `${t.toFixed(1)}°C`;
   }
 
   if (humSensor) {
-    const h = humSensor.GiaTri;
-    document.getElementById('humValue').textContent = `${Math.round(h)}%`;
-    document.getElementById('simHumRange').value = String(Math.round(h));
-    document.getElementById('simHumOut').textContent = `${Math.round(h)}%`;
+    const h = Math.round(humSensor.GiaTri);
+    document.getElementById('humValue').textContent = `Ẩm ${h}%`;
+    document.getElementById('simHumRange').value = String(h);
+    document.getElementById('simHumOut').textContent = `${h}%`;
   }
-}
-
-function renderFloorplan() {
-  const { rooms, devices } = state.data;
-  const visibleIds = new Set(rooms.map((r) => r.MaPhong));
-
-  [1, 2, 3].forEach((roomId) => {
-    const group = document.getElementById(`fp-room-${roomId}`);
-    const sub = document.getElementById(`fp-sub-${roomId}`);
-    if (!group || !sub) return;
-
-    if (!visibleIds.has(roomId)) {
-      group.style.opacity = '0.35';
-      group.classList.remove('is-lit', 'is-selected');
-      sub.textContent = 'Chưa cấp quyền';
-      return;
-    }
-
-    group.style.opacity = '1';
-    const rDevs = devices.filter((d) => d.MaPhong === roomId);
-    const onDevs = rDevs.filter((d) => d.TrangThai === 1);
-    const fanOn = onDevs.some((d) => d.LoaiTB === 'Quat');
-    const lampOn = onDevs.some((d) => d.LoaiTB !== 'Quat');
-
-    group.classList.toggle('is-lit', lampOn || onDevs.length > 0);
-    group.classList.toggle('is-selected', String(state.selectedRoomId) === String(roomId));
-
-    const fanEl = document.getElementById(`fp-fan-${roomId}`);
-    if (fanEl) fanEl.classList.toggle('is-spinning', fanOn);
-
-    if (onDevs.length === 0) {
-      sub.textContent = 'Đang tắt';
-    } else {
-      const watts = onDevs.reduce((s, d) => s + Number(d.CongSuatW || 0), 0);
-      sub.textContent = `${onDevs.length} bật · ${watts}W`;
-    }
-  });
 }
 
 function renderRoomTabs() {
@@ -273,28 +284,27 @@ function renderRoomTabs() {
     state.selectedRoomId = 'all';
   }
 
-  const totalOn = devices.filter((d) => d.TrangThai === 1).length;
-  const allChip = `
-    <button type="button" role="tab" class="room-chip ${state.selectedRoomId === 'all' ? 'is-active' : ''}" data-room="all">
+  const anyOn = devices.some((d) => d.TrangThai === 1);
+  const allBtn = `
+    <button type="button" role="tab" class="room-pill ${state.selectedRoomId === 'all' ? 'is-active' : ''}" data-room="all">
+      <span class="room-pill-dot ${anyOn ? 'is-on' : ''}"></span>
       <span>Tất cả</span>
-      <span class="room-chip-count mono">${totalOn}/${devices.length}</span>
     </button>
   `;
 
-  const roomChips = rooms
+  const roomBtns = rooms
     .map((r) => {
-      const rDevs = devices.filter((d) => d.MaPhong === r.MaPhong);
-      const rOn = rDevs.filter((d) => d.TrangThai === 1).length;
+      const hasOn = devices.some((d) => d.MaPhong === r.MaPhong && d.TrangThai === 1);
       return `
-        <button type="button" role="tab" class="room-chip ${String(state.selectedRoomId) === String(r.MaPhong) ? 'is-active' : ''}" data-room="${r.MaPhong}">
+        <button type="button" role="tab" class="room-pill ${String(state.selectedRoomId) === String(r.MaPhong) ? 'is-active' : ''}" data-room="${r.MaPhong}">
+          <span class="room-pill-dot ${hasOn ? 'is-on' : ''}"></span>
           <span>${escapeHtml(r.TenPhong)}</span>
-          <span class="room-chip-count mono">${rOn}/${rDevs.length}</span>
         </button>
       `;
     })
     .join('');
 
-  container.innerHTML = allChip + roomChips;
+  container.innerHTML = allBtn + roomBtns;
 
   const showBulk = state.selectedRoomId !== 'all';
   document.getElementById('btnAllOn').hidden = !showBulk;
@@ -304,23 +314,25 @@ function renderRoomTabs() {
 function renderDevices() {
   const grid = document.getElementById('deviceGrid');
   const { devices, user } = state.data;
+  const maxW = Math.max(1, ...devices.map((d) => Number(d.CongSuatW || 20)));
   const filtered =
     state.selectedRoomId === 'all'
       ? devices
       : devices.filter((d) => String(d.MaPhong) === String(state.selectedRoomId));
 
   if (!filtered.length) {
-    grid.innerHTML = `<div class="panel-box"><p class="muted">Chưa có thiết bị nào trong phòng này.</p></div>`;
+    grid.innerHTML = `<div class="panel-box"><p class="muted">Chưa có thiết bị nào trong khu vực này.</p></div>`;
     return;
   }
 
   grid.innerHTML = filtered
     .map((d) => {
       const isOn = d.TrangThai === 1;
-      const deleteBtn =
+      const barPct = isOn ? Math.max(28, Math.round((Number(d.CongSuatW || 20) / maxW) * 100)) : 0;
+      const rightFooter =
         user.VaiTro === 'ChuNha'
           ? `<button type="button" class="btn btn-danger-text" data-delete-device="${d.MaTB}" aria-label="Xóa ${escapeHtml(d.TenTB)}">Xóa</button>`
-          : `<span class="muted mono">${d.CongSuatW}W</span>`;
+          : `<span class="watt-chip mono">${d.CongSuatW} W</span>`;
       return `
         <article class="switch-plate type-${escapeHtml(d.LoaiTB)} ${isOn ? 'is-on' : ''}" data-card-device="${d.MaTB}">
           <div class="plate-top">
@@ -332,10 +344,11 @@ function renderDevices() {
           <div>
             <h3 class="plate-name">${escapeHtml(d.TenTB)}</h3>
             <div class="plate-meta">${escapeHtml(d.TenPhong)} · GPIO ${d.MaChanGPIO} · ${d.CongSuatW}W</div>
+            <div class="plate-meter"><div class="plate-meter-fill" style="width:${barPct}%"></div></div>
           </div>
           <div class="plate-bottom">
             <span class="plate-state">${stateLabel(d.LoaiTB, isOn)}</span>
-            ${deleteBtn}
+            ${rightFooter}
           </div>
         </article>
       `;
@@ -416,13 +429,7 @@ function renderPermissions() {
 function renderHardwareBoard() {
   const { devices, iot } = state.data;
   const mqttBadge = document.getElementById('mqttBadge');
-  if (iot?.mqttConnected) {
-    mqttBadge.textContent = 'MQTT: Đã kết nối EMQX';
-    mqttBadge.className = 'sync-tag is-live';
-  } else {
-    mqttBadge.textContent = 'Chế độ ESP32 ảo nội bộ';
-    mqttBadge.className = 'sync-tag is-warn';
-  }
+  mqttBadge.textContent = iot?.mqttConnected ? 'MQTT: Đã kết nối EMQX' : 'Chế độ ESP32 ảo nội bộ';
   if (iot?.topicPrefix) {
     document.getElementById('mqttTopicLabel').textContent = `${iot.topicPrefix}/#`;
   }
@@ -543,9 +550,7 @@ function connectWebSocket() {
   ws.addEventListener('open', () => {
     state.wsConnected = true;
     document.getElementById('liveDot').classList.remove('is-offline');
-    document.getElementById('liveCaption').textContent = 'Đồng bộ thời gian thực qua MQTT';
-    document.getElementById('railSyncBadge').textContent = 'Đã kết nối';
-    document.getElementById('railSyncBadge').className = 'sync-tag is-live';
+    document.getElementById('liveCaption').textContent = 'Trực tuyến · MQTT';
   });
 
   ws.addEventListener('message', (event) => {
@@ -563,9 +568,7 @@ function connectWebSocket() {
   ws.addEventListener('close', () => {
     state.wsConnected = false;
     document.getElementById('liveDot').classList.add('is-offline');
-    document.getElementById('liveCaption').textContent = 'Mất kết nối – đang thử nối lại...';
-    document.getElementById('railSyncBadge').textContent = 'Ngoại tuyến';
-    document.getElementById('railSyncBadge').className = 'sync-tag is-warn';
+    document.getElementById('liveCaption').textContent = 'Đang kết nối lại...';
     setTimeout(connectWebSocket, 2500);
   });
 }
@@ -577,19 +580,17 @@ async function toggleDevice(deviceId, nextState) {
   });
 }
 
+async function setQuickTemp(val) {
+  await apiFetch('/api/esp32/sensor', {
+    method: 'POST',
+    body: JSON.stringify({ temp: val }),
+  });
+  showToast(`Cập nhật nhiệt độ DHT22 = ${val}°C`);
+}
+
 function bindEvents() {
   document.querySelectorAll('[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
-  });
-
-  document.querySelectorAll('[data-set-theme]').forEach((btn) => {
-    btn.addEventListener('click', () => applyTheme(btn.dataset.setTheme));
-  });
-
-  window.addEventListener('storage', (e) => {
-    if (e.key === 'smarthome_theme' && e.newValue) {
-      applyTheme(e.newValue);
-    }
   });
 
   document.getElementById('userSelect').addEventListener('change', (e) => {
@@ -599,28 +600,12 @@ function bindEvents() {
     showToast('Đã chuyển tài khoản');
   });
 
-  document.querySelectorAll('[data-fp-room]').forEach((el) => {
-    const pickRoom = () => {
-      const id = el.dataset.fpRoom;
-      const allowed = state.data?.rooms?.some((r) => String(r.MaPhong) === id);
-      if (!allowed) {
-        showToast('Tài khoản này chưa được cấp quyền phòng này');
-        return;
-      }
-      state.selectedRoomId = state.selectedRoomId === id ? 'all' : id;
-      renderFloorplan();
-      renderRoomTabs();
-      renderDevices();
-    };
-    el.addEventListener('click', pickRoom);
-    el.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        pickRoom();
-      }
-    });
-  });
+  // Climate Dial quick test buttons
+  document.getElementById('btnTempCool').addEventListener('click', () => setQuickTemp(24));
+  document.getElementById('btnTempNormal').addEventListener('click', () => setQuickTemp(29));
+  document.getElementById('btnTempHot').addEventListener('click', () => setQuickTemp(35));
 
+  // Quick Scenes
   document.querySelectorAll('[data-scene]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       try {
@@ -635,12 +620,13 @@ function bindEvents() {
     });
   });
 
+  // Room pills
   document.getElementById('roomTabs').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-room]');
     if (!btn) return;
     state.selectedRoomId = btn.dataset.room;
-    renderFloorplan();
     renderRoomTabs();
+    renderRoomStage();
     renderDevices();
   });
 
@@ -678,6 +664,7 @@ function bindEvents() {
     }
   });
 
+  // Device toggle & card click
   document.getElementById('deviceGrid').addEventListener('change', async (e) => {
     const input = e.target.closest('[data-toggle-device]');
     if (!input) return;
@@ -713,6 +700,7 @@ function bindEvents() {
     }
   });
 
+  // Schedules, Rules & Permissions
   document.getElementById('scheduleList').addEventListener('change', async (e) => {
     const input = e.target.closest('[data-toggle-schedule]');
     if (!input) return;
@@ -758,6 +746,7 @@ function bindEvents() {
     }
   });
 
+  // Virtual ESP32
   document.getElementById('virtualRelayBank').addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-esp-button]');
     if (!btn) return;
@@ -771,10 +760,7 @@ function bindEvents() {
     document.getElementById('simTempOut').textContent = `${Number(tempRange.value).toFixed(1)}°C`;
   });
   tempRange.addEventListener('change', async () => {
-    await apiFetch('/api/esp32/sensor', {
-      method: 'POST',
-      body: JSON.stringify({ temp: Number(tempRange.value) }),
-    });
+    await setQuickTemp(Number(tempRange.value));
   });
   humRange.addEventListener('input', () => {
     document.getElementById('simHumOut').textContent = `${Math.round(Number(humRange.value))}%`;
@@ -787,19 +773,16 @@ function bindEvents() {
   });
 
   document.querySelectorAll('[data-temp]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const val = Number(btn.dataset.temp);
-      await apiFetch('/api/esp32/sensor', {
-        method: 'POST',
-        body: JSON.stringify({ temp: val }),
-      });
-      showToast(`Đã đặt nhiệt độ DHT22 = ${val}°C`);
-    });
+    btn.addEventListener('click', () => setQuickTemp(Number(btn.dataset.temp)));
   });
 
+  // Modals
   document.getElementById('openQrDesktop').addEventListener('click', openQrDialog);
   document.getElementById('openQrMobile').addEventListener('click', openQrDialog);
   document.getElementById('btnAddDevice').addEventListener('click', () => {
+    document.getElementById('addDeviceDialog').showModal();
+  });
+  document.getElementById('btnAddDeviceTop').addEventListener('click', () => {
     document.getElementById('addDeviceDialog').showModal();
   });
   document.getElementById('btnAddSchedule').addEventListener('click', () => {
@@ -861,27 +844,13 @@ function bindEvents() {
   });
 
   document.getElementById('btnRefreshLogs').addEventListener('click', loadState);
-
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    state.deferredInstallPrompt = e;
-    document.getElementById('installAppBtn').hidden = false;
-  });
-
-  document.getElementById('installAppBtn').addEventListener('click', async () => {
-    if (!state.deferredInstallPrompt) return;
-    state.deferredInstallPrompt.prompt();
-    await state.deferredInstallPrompt.userChoice;
-    state.deferredInstallPrompt = null;
-    document.getElementById('installAppBtn').hidden = true;
-  });
 }
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then((reg) => reg.update()).catch(() => {});
 }
 
-applyTheme(state.theme);
+buildDialTicks();
 setupDialogLightDismissFallback();
 bindEvents();
 connectWebSocket();
