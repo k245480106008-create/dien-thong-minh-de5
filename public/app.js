@@ -5,7 +5,7 @@ const ROOM_MEDIA = {
   all: { img: '/rooms/living.jpg', kicker: 'Toàn bộ ngôi nhà', title: 'Phòng khách & Các khu vực' },
   1: { img: '/rooms/living.jpg', kicker: 'Tầng 1 · Sinh hoạt chung', title: 'Phòng khách' },
   2: { img: '/rooms/bedroom.jpg', kicker: 'Tầng 2 · Nghỉ ngơi', title: 'Phòng ngủ chính' },
-  3: { img: '/rooms/gate.jpg', kicker: 'Khu vực ngoài trời', title: 'Sân & Cổng trước' },
+  3: { img: '/rooms/gate.jpg?v=2', kicker: 'Khu vực ngoài trời', title: 'Sân & Cổng trước' },
 };
 
 const DEFAULT_LOCATION = { name: 'Hà Nội', lat: 21.0285, lon: 105.8542 };
