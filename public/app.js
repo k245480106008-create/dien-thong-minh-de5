@@ -552,11 +552,51 @@ function saveLocation(loc) {
   } catch {}
 }
 
+function decodeWmoClient(code, isDay = 1) {
+  if (code === 0) return ['Trời quang đãng', isDay ? 'sun' : 'moon'];
+  if (code === 1 || code === 2) return ['Ít mây', isDay ? 'partly' : 'moon'];
+  if (code === 3) return ['Nhiều mây', 'cloud'];
+  if (code === 45 || code === 48) return ['Có sương mù', 'fog'];
+  if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return ['Có mưa', 'rain'];
+  if ([95, 96, 99].includes(code)) return ['Mưa giông', 'storm'];
+  return ['Có mây', 'cloud'];
+}
+
 async function loadOutdoorWeather() {
   const { lat, lon, name } = state.weatherLoc;
   try {
     const q = new URLSearchParams({ lat: String(lat), lon: String(lon), city: name });
     state.weather = await apiFetch(`/api/weather?${q.toString()}`);
+    renderOutdoorWeather();
+    return;
+  } catch {
+    // Direct client-side Open-Meteo fallback (uses user's own IP, immune to cloud IP rate limits)
+  }
+  try {
+    const omUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day&timezone=Asia%2FBangkok`;
+    const res = await fetch(omUrl);
+    if (!res.ok) throw new Error('Open-Meteo unavailable');
+    const raw = await res.json();
+    const c = raw.current || {};
+    const [condition, icon] = decodeWmoClient(Number(c.weather_code || 0), Number(c.is_day ?? 1));
+    state.weather = {
+      city: name,
+      temp: Number(c.temperature_2m ?? 25),
+      feelsLike: Number(c.apparent_temperature ?? c.temperature_2m ?? 25),
+      humidity: Math.round(Number(c.relative_humidity_2m ?? 70)),
+      windKmh: Math.round(Number(c.wind_speed_10m ?? 0) * 10) / 10,
+      condition,
+      icon,
+      presets: state.weather?.presets || [
+        { name: 'Hà Nội', lat: 21.0285, lon: 105.8542 },
+        { name: 'TP. Hồ Chí Minh', lat: 10.8231, lon: 106.6297 },
+        { name: 'Đà Nẵng', lat: 16.0544, lon: 108.2022 },
+        { name: 'Hải Phòng', lat: 20.8449, lon: 106.6881 },
+        { name: 'Cần Thơ', lat: 10.0452, lon: 105.7469 },
+        { name: 'Thái Nguyên', lat: 21.5942, lon: 105.8482 },
+        { name: 'Đà Lạt', lat: 11.9404, lon: 108.4583 },
+      ],
+    };
     renderOutdoorWeather();
   } catch {
     const cond = document.getElementById('outdoorCondition');

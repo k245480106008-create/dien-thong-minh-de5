@@ -25,6 +25,7 @@ PRESET_CITIES: list[dict[str, Any]] = [
 
 _WEATHER_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 CACHE_TTL_SEC = 600  # 10 minutes
+USER_AGENT = "SmartHomeIoT-De5/2.0 (https://dien-thong-minh-de5.onrender.com)"
 
 
 def decode_wmo(code: int, is_day: int = 1) -> tuple[str, str]:
@@ -45,10 +46,85 @@ def decode_wmo(code: int, is_day: int = 1) -> tuple[str, str]:
     return ("Có mây", "cloud")
 
 
-def _http_get_json(url: str, timeout: float = 6.0) -> dict[str, Any]:
-    req = urllib.request.Request(url, headers={"User-Agent": "SmartHomeIoT-De5/2.0"})
+def decode_metno_symbol(symbol: str) -> tuple[str, str]:
+    s = (symbol or "").lower()
+    is_night = "night" in s
+    if "thunder" in s:
+        return ("Mưa giông", "storm")
+    if "rain" in s or "sleet" in s:
+        return ("Có mưa", "rain")
+    if "fog" in s:
+        return ("Có sương mù", "fog")
+    if "clearsky" in s:
+        return ("Trời quang đãng", "moon" if is_night else "sun")
+    if "fair" in s or "partlycloudy" in s:
+        return ("Ít mây", "moon" if is_night else "partly")
+    return ("Nhiều mây", "cloud")
+
+
+def _http_get_json(url: str, timeout: float = 7.0) -> dict[str, Any]:
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def _fetch_from_metno(lat: float, lon: float, city: str) -> dict[str, Any]:
+    url = f"https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={lat:.4f}&lon={lon:.4f}"
+    raw = _http_get_json(url)
+    ts = raw["properties"]["timeseries"][0]
+    details = ts["data"]["instant"]["details"]
+    next1 = ts["data"].get("next_1_hours") or ts["data"].get("next_6_hours") or {}
+    sym = next1.get("summary", {}).get("symbol_code", "cloudy")
+    desc, icon = decode_metno_symbol(sym)
+    temp = round(float(details.get("air_temperature", 25.0)), 1)
+    hum = int(round(float(details.get("relative_humidity", 70))))
+    wind_ms = float(details.get("wind_speed", 0.0))
+    return {
+        "city": city,
+        "lat": round(lat, 4),
+        "lon": round(lon, 4),
+        "temp": temp,
+        "feelsLike": temp,
+        "humidity": hum,
+        "windKmh": round(wind_ms * 3.6, 1),
+        "condition": desc,
+        "icon": icon,
+        "isDay": "night" not in sym.lower(),
+        "observedAt": ts.get("time", ""),
+        "source": "MET Norway Live",
+        "cached": False,
+    }
+
+
+def _fetch_from_open_meteo(lat: float, lon: float, city: str) -> dict[str, Any]:
+    params = urllib.parse.urlencode(
+        {
+            "latitude": round(lat, 4),
+            "longitude": round(lon, 4),
+            "current": "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day",
+            "timezone": "Asia/Bangkok",
+        }
+    )
+    raw = _http_get_json(f"https://api.open-meteo.com/v1/forecast?{params}")
+    cur = raw.get("current", {})
+    code = int(cur.get("weather_code", 0))
+    is_day = int(cur.get("is_day", 1))
+    desc, icon = decode_wmo(code, is_day)
+    return {
+        "city": city,
+        "lat": round(lat, 4),
+        "lon": round(lon, 4),
+        "temp": round(float(cur.get("temperature_2m", 25.0)), 1),
+        "feelsLike": round(float(cur.get("apparent_temperature", cur.get("temperature_2m", 25.0))), 1),
+        "humidity": int(round(float(cur.get("relative_humidity_2m", 70)))),
+        "windKmh": round(float(cur.get("wind_speed_10m", 0.0)), 1),
+        "condition": desc,
+        "icon": icon,
+        "isDay": bool(is_day),
+        "observedAt": cur.get("time", ""),
+        "source": "Open-Meteo Live",
+        "cached": False,
+    }
 
 
 def fetch_outdoor_weather(lat: float, lon: float, city: str = "Hà Nội") -> dict[str, Any]:
@@ -58,40 +134,16 @@ def fetch_outdoor_weather(lat: float, lon: float, city: str = "Hà Nội") -> di
     if cached and (now - cached[0]) < CACHE_TTL_SEC:
         return {**cached[1], "city": city, "cached": True}
 
-    params = urllib.parse.urlencode(
-        {
-            "latitude": round(lat, 4),
-            "longitude": round(lon, 4),
-            "current": "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day",
-            "timezone": "Asia/Bangkok",
-        }
-    )
-    url = f"https://api.open-meteo.com/v1/forecast?{params}"
-    raw = _http_get_json(url)
-    cur = raw.get("current", {})
+    last_err: Exception | None = None
+    for fetcher in (_fetch_from_metno, _fetch_from_open_meteo):
+        try:
+            result = fetcher(lat, lon, city)
+            _WEATHER_CACHE[cache_key] = (now, result)
+            return result
+        except Exception as exc:
+            last_err = exc
 
-    code = int(cur.get("weather_code", 0))
-    is_day = int(cur.get("is_day", 1))
-    desc, icon = decode_wmo(code, is_day)
-
-    result = {
-        "city": city,
-        "lat": round(lat, 4),
-        "lon": round(lon, 4),
-        "temp": round(float(cur.get("temperature_2m", 25.0)), 1),
-        "feelsLike": round(float(cur.get("apparent_temperature", cur.get("temperature_2m", 25.0))), 1),
-        "humidity": int(round(float(cur.get("relative_humidity_2m", 70)))),
-        "windKmh": round(float(cur.get("wind_speed_10m", 0.0)), 1),
-        "weatherCode": code,
-        "condition": desc,
-        "icon": icon,
-        "isDay": bool(is_day),
-        "observedAt": cur.get("time", ""),
-        "source": "Open-Meteo Live",
-        "cached": False,
-    }
-    _WEATHER_CACHE[cache_key] = (now, result)
-    return result
+    raise RuntimeError(str(last_err or "Không kết nối được máy chủ thời tiết"))
 
 
 def search_locations(query: str) -> list[dict[str, Any]]:
@@ -99,8 +151,7 @@ def search_locations(query: str) -> list[dict[str, Any]]:
     if not q:
         return PRESET_CITIES
     params = urllib.parse.urlencode({"name": q, "count": 8, "language": "vi", "format": "json"})
-    url = f"https://geocoding-api.open-meteo.com/v1/search?{params}"
-    raw = _http_get_json(url)
+    raw = _http_get_json(f"https://geocoding-api.open-meteo.com/v1/search?{params}")
     results = []
     for item in raw.get("results", []):
         name = item.get("name", "")
@@ -120,6 +171,5 @@ def search_locations(query: str) -> list[dict[str, Any]]:
                 "lon": item["longitude"],
             }
         )
-    # Prioritize Vietnamese localities first
     results.sort(key=lambda x: (0 if x["countryCode"] == "VN" else 1))
     return results
