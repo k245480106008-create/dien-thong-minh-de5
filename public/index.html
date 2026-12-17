@@ -9,7 +9,7 @@
       document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem('color-scheme') ?? 'light dark';
     } catch (e) {}
   </script>
-  <meta name="theme-color" content="#0E131B">
+  <meta name="theme-color" content="#090D16">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Điện Thông Minh – Hệ Thống Điều Khiển IoT</title>
@@ -17,20 +17,26 @@
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+  <!-- Ambient dynamic room glow backdrop -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-warm" id="ambientWarm"></div>
+    <div class="ambient-orb orb-cool" id="ambientCool"></div>
+  </div>
+
   <div class="app-shell">
-    <!-- Desktop Control Rail -->
+    <!-- Desktop Glass Rail -->
     <aside class="rail" aria-label="Điều hướng chính">
       <div class="brand">
         <div class="brand-mark">
-          <img src="/icon.svg" alt="" width="36" height="36">
+          <img src="/icon.svg" alt="" width="38" height="38">
         </div>
         <div>
           <div class="brand-name">Điện Thông Minh</div>
-          <div class="brand-sub">SmartHome IoT · Đề 5</div>
+          <div class="brand-sub">SmartHome IoT · Python</div>
         </div>
       </div>
 
@@ -52,7 +58,7 @@
       <nav class="rail-nav" aria-label="Chức năng">
         <button type="button" class="nav-btn is-active" data-tab="control">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
-          <span>Tổng quan &amp; Điều khiển</span>
+          <span>Ngôi nhà của tôi</span>
         </button>
         <button type="button" class="nav-btn" data-tab="automation">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
@@ -87,10 +93,10 @@
     <div class="workspace">
       <header class="topbar">
         <div class="topbar-left">
-          <h1 id="pageTitle">Tổng quan &amp; Điều khiển</h1>
+          <h1 id="pageTitle">Ngôi nhà của tôi</h1>
           <div class="live-inline">
             <span class="dot-live" id="liveDot"></span>
-            <span id="liveCaption">Đồng bộ thời gian thực · WebSocket + MQTT</span>
+            <span id="liveCaption">Đồng bộ thời gian thực · ESP32 MQTT</span>
           </div>
         </div>
 
@@ -105,123 +111,224 @@
             <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
           </button>
 
-          <button type="button" id="openQrMobile" class="icon-btn" aria-label="Hiện mã QR kết nối điện thoại" title="Kết nối điện thoại (QR)">
+          <button type="button" id="openQrMobile" class="icon-btn" aria-label="Hiện mã QR kết nối điện thoại" title="Tải App & Mã QR">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3zM14 20h3v1h-3zM20 14h1v3h-1z" fill="currentColor"/></svg>
           </button>
         </div>
       </header>
 
       <main class="content">
-        <!-- TAB 1: CONTROL -->
+        <!-- TAB 1: HOME CONTROL -->
         <section id="tab-control" class="tab-panel is-active" aria-label="Bảng điều khiển thiết bị điện">
-          <!-- Hero Cockpit Card -->
-          <div class="hero-cockpit">
-            <div class="hero-info">
-              <div class="hero-greeting-row">
-                <span id="greetingText" class="hero-greeting">Xin chào, Nguyễn Minh</span>
-                <span id="liveClock" class="hero-clock mono">--:--</span>
-              </div>
-              <div class="hero-power-row">
+          <!-- Hero Showcase Grid: Energy Cockpit + Interactive 2D House Floorplan -->
+          <div class="hero-bento">
+            <!-- Left: Energy & Environment Cockpit -->
+            <div class="hero-cockpit">
+              <div class="hero-top-row">
                 <div>
-                  <div class="hero-label">Công suất tiêu thụ tức thời</div>
-                  <div class="hero-big-number mono" id="powerValue">0 W</div>
+                  <span id="greetingText" class="hero-greeting">Xin chào, Nguyễn Minh</span>
+                  <div class="hero-subline">
+                    <span id="tempAlertChip" class="chip-soft">Môi trường ổn định</span>
+                    <span id="liveClock" class="hero-clock mono">--:--</span>
+                  </div>
                 </div>
-                <div class="hero-cost">
-                  <div class="hero-label">Ước tính hôm nay</div>
-                  <div class="hero-cost-val mono" id="estCostValue">0 ₫</div>
+                <button type="button" id="btnHouseOff" class="btn-master-off" title="Tắt đồng loạt toàn bộ thiết bị trong nhà">
+                  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 2v10m6.36-6.36a9 9 0 1 1-12.72 0" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>
+                  <span>Tắt tất cả nhà</span>
+                </button>
+              </div>
+
+              <div class="hero-power-grid">
+                <div class="power-stat">
+                  <span class="hero-label">Công suất tức thời</span>
+                  <div class="hero-big-number mono" id="powerValue">0 W</div>
+                  <span class="hero-mini-note" id="activeSummary">0 / 0 thiết bị đang bật</span>
+                </div>
+
+                <!-- Live Energy Sparkline Chart -->
+                <div class="sparkline-box" aria-label="Biểu đồ biến động công suất">
+                  <div class="sparkline-head">
+                    <span class="hero-label">Biểu đồ tải điện</span>
+                    <strong class="hero-cost-val mono" id="estCostValue">0 ₫/ngày</strong>
+                  </div>
+                  <svg class="sparkline-svg" viewBox="0 0 180 46" preserveAspectRatio="none" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#10B981" stop-opacity="0.45" />
+                        <stop offset="100%" stop-color="#10B981" stop-opacity="0.0" />
+                      </linearGradient>
+                    </defs>
+                    <path id="sparkArea" fill="url(#sparkFill)" d="M0 44 L180 44 Z" />
+                    <path id="sparkLine" fill="none" stroke="#34D399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M0 44 L180 44" />
+                  </svg>
                 </div>
               </div>
-              <div class="load-bar-wrap" aria-label="Mức tải điện hiện tại">
-                <div class="load-bar-track">
-                  <div class="load-bar-fill" id="powerBarFill" style="width: 0%"></div>
+
+              <div class="load-bar-track" aria-label="Mức tải điện hiện tại">
+                <div class="load-bar-fill" id="powerBarFill" style="width: 0%"></div>
+              </div>
+
+              <!-- Live Dual Environment Gauges -->
+              <div class="hero-gauges">
+                <div class="gauge-card">
+                  <svg class="gauge-svg" viewBox="0 0 120 72" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="tempGrad" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#38BDF8"/>
+                        <stop offset="55%" stop-color="#F59E0B"/>
+                        <stop offset="100%" stop-color="#F43F5E"/>
+                      </linearGradient>
+                    </defs>
+                    <path class="gauge-bg" d="M 16 60 A 44 44 0 0 1 104 60" />
+                    <path class="gauge-arc gauge-temp" id="tempArc" stroke="url(#tempGrad)" d="M 16 60 A 44 44 0 0 1 104 60" stroke-dasharray="138.2" stroke-dashoffset="70" />
+                  </svg>
+                  <div class="gauge-readout">
+                    <strong id="tempValue" class="mono">--.-°C</strong>
+                    <span>Nhiệt độ DHT22</span>
+                  </div>
                 </div>
-                <div class="load-bar-meta">
-                  <span id="activeSummary">0 / 0 thiết bị đang bật</span>
-                  <span id="tempAlertChip" class="chip-soft">Nhiệt độ ổn định</span>
+
+                <div class="gauge-card">
+                  <svg class="gauge-svg" viewBox="0 0 120 72" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="humGrad" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#38BDF8"/>
+                        <stop offset="100%" stop-color="#818CF8"/>
+                      </linearGradient>
+                    </defs>
+                    <path class="gauge-bg" d="M 16 60 A 44 44 0 0 1 104 60" />
+                    <path class="gauge-arc gauge-hum" id="humArc" stroke="url(#humGrad)" d="M 16 60 A 44 44 0 0 1 104 60" stroke-dasharray="138.2" stroke-dashoffset="50" />
+                  </svg>
+                  <div class="gauge-readout">
+                    <strong id="humValue" class="mono">--%</strong>
+                    <span>Độ ẩm không khí</span>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <!-- Live Semicircular SVG Environment Gauges -->
-            <div class="hero-gauges">
-              <div class="gauge-card">
-                <svg class="gauge-svg" viewBox="0 0 120 76" aria-hidden="true">
-                  <path class="gauge-bg" d="M 16 64 A 44 44 0 0 1 104 64" />
-                  <path class="gauge-arc gauge-temp" id="tempArc" d="M 16 64 A 44 44 0 0 1 104 64" stroke-dasharray="138.2" stroke-dashoffset="70" />
-                </svg>
-                <div class="gauge-readout">
-                  <strong id="tempValue" class="mono">--.-°C</strong>
-                  <span>Nhiệt độ DHT22</span>
+            <!-- Right: Live Interactive 2D House Floorplan -->
+            <div class="floorplan-card" aria-label="Sơ đồ ánh sáng ngôi nhà trực tiếp">
+              <div class="floorplan-head">
+                <div>
+                  <h2>Sơ đồ ngôi nhà trực quan</h2>
+                  <span class="muted">Phòng tự phát sáng khi bật thiết bị · Chạm phòng để lọc</span>
                 </div>
+                <span class="status-pill is-live" id="floorplanLiveTag">Live 2D</span>
               </div>
 
-              <div class="gauge-card">
-                <svg class="gauge-svg" viewBox="0 0 120 76" aria-hidden="true">
-                  <path class="gauge-bg" d="M 16 64 A 44 44 0 0 1 104 64" />
-                  <path class="gauge-arc gauge-hum" id="humArc" d="M 16 64 A 44 44 0 0 1 104 64" stroke-dasharray="138.2" stroke-dashoffset="50" />
-                </svg>
-                <div class="gauge-readout">
-                  <strong id="humValue" class="mono">--%</strong>
-                  <span>Độ ẩm không khí</span>
-                </div>
-              </div>
+              <svg class="floorplan-svg" viewBox="0 0 340 230" role="img" aria-label="Sơ đồ 3 khu vực trong nhà">
+                <defs>
+                  <radialGradient id="glowAmber" cx="50%" cy="50%" r="55%">
+                    <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.48"/>
+                    <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.04"/>
+                  </radialGradient>
+                  <radialGradient id="glowCyan" cx="50%" cy="50%" r="55%">
+                    <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.40"/>
+                    <stop offset="100%" stop-color="#06B6D4" stop-opacity="0.03"/>
+                  </radialGradient>
+                </defs>
+
+                <!-- House outer frame -->
+                <rect x="8" y="8" width="324" height="214" rx="18" class="fp-wall-outer"/>
+
+                <!-- Room 1: Phòng khách (Left main zone) -->
+                <g class="fp-room" id="fp-room-1" data-fp-room="1" tabindex="0">
+                  <rect x="18" y="18" width="182" height="132" rx="12" class="fp-room-bg"/>
+                  <rect x="18" y="18" width="182" height="132" rx="12" class="fp-room-glow" fill="url(#glowAmber)"/>
+                  <!-- Sofa icon silhouette -->
+                  <rect x="34" y="112" width="66" height="22" rx="6" class="fp-furniture"/>
+                  <rect x="122" y="116" width="34" height="16" rx="4" class="fp-furniture"/>
+                  <!-- Lamp + Fan indicators -->
+                  <circle cx="68" cy="64" r="16" class="fp-lamp-halo"/>
+                  <circle cx="68" cy="64" r="6" class="fp-lamp-core"/>
+                  <g class="fp-fan-group" id="fp-fan-1" transform="translate(148, 66)">
+                    <circle r="15" class="fp-fan-ring"/>
+                    <path class="fp-fan-blades" d="M0 -11 C4 -11 5 -4 0 0 C-5 -4 -4 -11 0 -11 M11 0 C11 4 4 5 0 0 C4 -5 11 -4 11 0 M0 11 C-4 11 -5 4 0 0 C5 4 4 11 0 11 M-11 0 C-11 -4 -4 -5 0 0 C-4 5 -11 4 -11 0"/>
+                  </g>
+                  <text x="30" y="39" class="fp-label">Phòng khách</text>
+                  <text x="30" y="142" class="fp-sub" id="fp-sub-1">Đang tắt</text>
+                </g>
+
+                <!-- Room 2: Phòng ngủ (Right top zone) -->
+                <g class="fp-room" id="fp-room-2" data-fp-room="2" tabindex="0">
+                  <rect x="208" y="18" width="114" height="132" rx="12" class="fp-room-bg"/>
+                  <rect x="208" y="18" width="114" height="132" rx="12" class="fp-room-glow" fill="url(#glowAmber)"/>
+                  <!-- Bed silhouette -->
+                  <rect x="234" y="88" width="64" height="44" rx="7" class="fp-furniture"/>
+                  <rect x="242" y="94" width="20" height="11" rx="3" class="fp-pillow"/>
+                  <rect x="268" y="94" width="20" height="11" rx="3" class="fp-pillow"/>
+                  <circle cx="265" cy="58" r="15" class="fp-lamp-halo"/>
+                  <circle cx="265" cy="58" r="5.5" class="fp-lamp-core"/>
+                  <text x="220" y="39" class="fp-label">Phòng ngủ</text>
+                  <text x="220" y="142" class="fp-sub" id="fp-sub-2">Đang tắt</text>
+                </g>
+
+                <!-- Room 3: Sân & Cổng (Bottom yard strip) -->
+                <g class="fp-room" id="fp-room-3" data-fp-room="3" tabindex="0">
+                  <rect x="18" y="158" width="304" height="54" rx="12" class="fp-room-bg"/>
+                  <rect x="18" y="158" width="304" height="54" rx="12" class="fp-room-glow" fill="url(#glowAmber)"/>
+                  <!-- Gate posts -->
+                  <line x1="138" y1="212" x2="202" y2="212" class="fp-gate-line"/>
+                  <circle cx="170" cy="185" r="14" class="fp-lamp-halo"/>
+                  <circle cx="170" cy="185" r="5.5" class="fp-lamp-core"/>
+                  <text x="30" y="182" class="fp-label">Sân &amp; Cổng</text>
+                  <text x="30" y="200" class="fp-sub" id="fp-sub-3">Đang tắt</text>
+                </g>
+              </svg>
             </div>
           </div>
 
           <!-- Quick Smart Scenes -->
           <div class="section-head">
-            <h2>Ngữ cảnh nhanh (1 chạm)</h2>
-            <span class="muted">Kích hoạt đồng loạt nhiều thiết bị</span>
+            <h2>Ngữ cảnh 1 chạm</h2>
+            <span class="muted">Kích hoạt nhanh theo thói quen sinh hoạt</span>
           </div>
           <div class="scenes-grid">
-            <button type="button" class="scene-card" data-scene="ve-nha">
+            <button type="button" class="scene-card scene-amber" data-scene="ve-nha">
               <span class="scene-icon is-amber">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20h-6v-6H9v6H3v-9.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
               </span>
               <span class="scene-text">
                 <strong>Về nhà</strong>
-                <small>Bật đèn khách &amp; cổng</small>
+                <small>Đèn khách &amp; cổng</small>
               </span>
             </button>
-            <button type="button" class="scene-card" data-scene="thu-gian">
+            <button type="button" class="scene-card scene-cyan" data-scene="thu-gian">
               <span class="scene-icon is-cyan">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.5 10.9c.7.5 1.2 1.3 1.3 2.1h4.4c.1-.8.6-1.6 1.3-2.1A6 6 0 0 0 12 3zM9.5 20h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
               </span>
               <span class="scene-text">
                 <strong>Thư giãn</strong>
-                <small>Bật đèn &amp; quạt khách</small>
+                <small>Đèn &amp; quạt khách</small>
               </span>
             </button>
-            <button type="button" class="scene-card" data-scene="di-ngu">
+            <button type="button" class="scene-card scene-indigo" data-scene="di-ngu">
               <span class="scene-icon is-indigo">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
               </span>
               <span class="scene-text">
                 <strong>Đi ngủ</strong>
-                <small>Chỉ bật đèn phòng ngủ</small>
+                <small>Chỉ bật đèn ngủ</small>
               </span>
             </button>
-            <button type="button" class="scene-card" data-scene="ra-ngoai">
+            <button type="button" class="scene-card scene-rose" data-scene="ra-ngoai">
               <span class="scene-icon is-rose">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10m6.36-6.36a9 9 0 1 1-12.72 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
               </span>
               <span class="scene-text">
                 <strong>Ra ngoài</strong>
-                <small>Tắt toàn bộ thiết bị</small>
+                <small>Tiết kiệm toàn nhà</small>
               </span>
             </button>
           </div>
 
-          <!-- Interactive Room Cards -->
+          <!-- Rooms & Devices -->
           <div class="section-head">
             <h2>Khu vực &amp; Thiết bị</h2>
             <div class="toolbar-right">
               <button type="button" id="btnAllOn" class="btn btn-subtle btn-sm" hidden>Bật cả phòng</button>
               <button type="button" id="btnAllOff" class="btn btn-subtle btn-sm" hidden>Tắt cả phòng</button>
-              <button type="button" id="btnHouseOff" class="btn btn-danger btn-sm">
-                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 2v10m6.36-6.36a9 9 0 1 1-12.72 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-                <span>Tắt tất cả nhà</span>
-              </button>
               <button type="button" id="btnAddDevice" class="btn btn-accent btn-sm">+ Thêm thiết bị</button>
             </div>
           </div>
@@ -274,7 +381,7 @@
             <div class="panel-head">
               <div>
                 <h2>Mạch phần cứng ESP32 + Relay 4 kênh (Đồng bộ 2 chiều)</h2>
-                <p class="muted">Bấm nút công tắc vật lý hoặc chỉnh nhiệt độ DHT22 — điện thoại &amp; máy tính cập nhật tức thì.</p>
+                <p class="muted">Bấm nút công tắc vật lý hoặc chỉnh nhiệt độ DHT22 — điện thoại, máy tính &amp; Wokwi cập nhật tức thì.</p>
               </div>
               <span id="mqttBadge" class="status-pill">MQTT: Đang kết nối...</span>
             </div>
@@ -328,7 +435,7 @@
             <div class="panel-head">
               <div>
                 <h2>Nhật ký điều khiển &amp; đồng bộ</h2>
-                <p class="muted">Lưu trực tiếp vào bảng <code>NhatKyHoatDong</code> (SQLite).</p>
+                <p class="muted">Lưu trực tiếp vào bảng <code>NhatKyHoatDong</code> (SQLite Python).</p>
               </div>
               <button type="button" id="btnRefreshLogs" class="btn btn-subtle btn-sm">Làm mới</button>
             </div>
@@ -351,11 +458,11 @@
       </main>
     </div>
 
-    <!-- Mobile Bottom Navigation -->
+    <!-- Floating Glass Mobile Dock -->
     <nav class="bottom-nav" aria-label="Điều hướng điện thoại">
       <button type="button" class="bottom-btn is-active" data-tab="control">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-        <span>Điều khiển</span>
+        <span>Trang chủ</span>
       </button>
       <button type="button" class="bottom-btn" data-tab="automation">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -363,7 +470,7 @@
       </button>
       <button type="button" class="bottom-btn" data-tab="hardware">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <span>ESP32 ảo</span>
+        <span>ESP32</span>
       </button>
       <button type="button" class="bottom-btn" data-tab="logs">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -375,10 +482,10 @@
   <!-- Toast notification -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <!-- DIALOG 1: QR CODE CONNECT PHONE -->
+  <!-- DIALOG 1: QR CODE & APP DOWNLOADS -->
   <dialog id="qrDialog" closedby="any" aria-labelledby="qrDialogTitle">
     <div class="dialog-head">
-      <h1 id="qrDialogTitle">Mở trên điện thoại &amp; cài ứng dụng</h1>
+      <h1 id="qrDialogTitle">Mở trên điện thoại &amp; tải ứng dụng</h1>
       <form method="dialog">
         <button type="submit" class="icon-btn" aria-label="Đóng hộp thoại">✕</button>
       </form>
@@ -400,9 +507,8 @@
         </a>
       </div>
       <ol class="qr-steps">
-        <li>Mở camera điện thoại quét mã QR (hoặc mở link phía trên).</li>
-        <li>Trên Chrome (Android) hoặc Safari (iPhone), chọn <strong>“Thêm vào màn hình chính”</strong> để cài như ứng dụng riêng.</li>
-        <li>Mọi thao tác bật/tắt giữa điện thoại, máy tính và mạch ESP32 đồng bộ tức thì.</li>
+        <li>Quét mã QR bằng điện thoại hoặc bấm nút tải bản <strong>.apk / .exe</strong> trực tiếp phía trên.</li>
+        <li>Mọi cập nhật giao diện trên web sẽ tự động đồng bộ vào cả app <strong>.exe</strong> và <strong>.apk</strong>.</li>
       </ol>
     </div>
   </dialog>

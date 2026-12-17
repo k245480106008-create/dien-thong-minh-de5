@@ -8,10 +8,11 @@ const state = {
   data: null,
   wsConnected: false,
   deferredInstallPrompt: null,
+  wattHistory: [20, 40, 40, 65, 40, 40],
 };
 
 const TAB_TITLES = {
-  control: 'Tổng quan & Điều khiển',
+  control: 'Ngôi nhà của tôi',
   automation: 'Tự động & Phân quyền',
   hardware: 'Mạch ESP32 & MQTT',
   logs: 'Nhật ký hoạt động',
@@ -43,7 +44,7 @@ async function apiFetch(url, options = {}) {
     },
   });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error || 'Yêu cầu thất bại');
+  if (!res.ok) throw new Error(body.error || body.detail || 'Yêu cầu thất bại');
   return body;
 }
 
@@ -112,6 +113,7 @@ function renderAll() {
   updateClockAndGreeting();
   renderUserSelect();
   renderTelemetry();
+  renderFloorplan();
   renderRoomTabs();
   renderDevices();
   renderAutomation();
@@ -135,22 +137,52 @@ function renderUserSelect() {
   document.getElementById('permissionPanel').hidden = user.VaiTro !== 'ChuNha';
 }
 
+function renderSparkline(totalWatts, maxWatts) {
+  const last = state.wattHistory[state.wattHistory.length - 1];
+  if (last !== totalWatts) {
+    state.wattHistory.push(totalWatts);
+    if (state.wattHistory.length > 14) state.wattHistory.shift();
+  }
+  const pts = state.wattHistory;
+  const peak = Math.max(maxWatts, ...pts, 40);
+  const w = 180;
+  const h = 44;
+  const step = w / Math.max(1, pts.length - 1);
+
+  const coords = pts.map((v, i) => {
+    const x = +(i * step).toFixed(1);
+    const y = +(h - 4 - (v / peak) * (h - 10)).toFixed(1);
+    return [x, y];
+  });
+
+  const lineD = coords.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y}`).join(' ');
+  const areaD = `${lineD} L${w} ${h} L0 ${h} Z`;
+  document.getElementById('sparkLine').setAttribute('d', lineD);
+  document.getElementById('sparkArea').setAttribute('d', areaD);
+}
+
 function renderTelemetry() {
   const { devices, sensors } = state.data;
   const activeDevices = devices.filter((d) => d.TrangThai === 1);
   const totalWatts = activeDevices.reduce((sum, d) => sum + Number(d.CongSuatW || 0), 0);
   const maxWatts = Math.max(1, devices.reduce((sum, d) => sum + Number(d.CongSuatW || 0), 0));
   const loadPct = Math.min(100, Math.round((totalWatts / maxWatts) * 100));
-
-  // Estimate daily cost assuming ~6h average runtime at 2.500 VND/kWh
   const estVnd = Math.round(((totalWatts * 6) / 1000) * 2500);
 
   document.getElementById('railActiveCount').textContent = `${activeDevices.length} / ${devices.length}`;
   document.getElementById('railPowerWatts').textContent = `${totalWatts} W`;
   document.getElementById('powerValue').textContent = `${totalWatts} W`;
-  document.getElementById('estCostValue').textContent = `${estVnd.toLocaleString('vi-VN')} ₫`;
+  document.getElementById('estCostValue').textContent = `${estVnd.toLocaleString('vi-VN')} ₫/ngày`;
   document.getElementById('powerBarFill').style.width = `${loadPct}%`;
   document.getElementById('activeSummary').textContent = `${activeDevices.length} / ${devices.length} thiết bị đang hoạt động (${loadPct}% tải)`;
+
+  // Ambient living light backdrop
+  const anyLampOn = activeDevices.some((d) => d.LoaiTB === 'Den');
+  const anyCoolOn = activeDevices.some((d) => d.LoaiTB === 'Quat' || d.LoaiTB === 'DieuHoa');
+  document.getElementById('ambientWarm')?.classList.toggle('is-lit', anyLampOn);
+  document.getElementById('ambientCool')?.classList.toggle('is-lit', anyCoolOn);
+
+  renderSparkline(totalWatts, maxWatts);
 
   const tempSensor = sensors.find((s) => s.LoaiCB === 'NhietDo');
   const humSensor = sensors.find((s) => s.LoaiCB === 'DoAm');
@@ -161,7 +193,6 @@ function renderTelemetry() {
     const ratio = Math.max(0, Math.min(1, (t - 15) / 30));
     const arc = document.getElementById('tempArc');
     arc.style.strokeDashoffset = String((ARC_LENGTH * (1 - ratio)).toFixed(1));
-    arc.classList.toggle('is-hot', t > 32);
 
     const chip = document.getElementById('tempAlertChip');
     if (t > 32) {
@@ -183,6 +214,43 @@ function renderTelemetry() {
     document.getElementById('simHumRange').value = String(Math.round(h));
     document.getElementById('simHumOut').textContent = `${Math.round(h)}%`;
   }
+}
+
+function renderFloorplan() {
+  const { rooms, devices } = state.data;
+  const visibleIds = new Set(rooms.map((r) => r.MaPhong));
+
+  [1, 2, 3].forEach((roomId) => {
+    const group = document.getElementById(`fp-room-${roomId}`);
+    const sub = document.getElementById(`fp-sub-${roomId}`);
+    if (!group || !sub) return;
+
+    if (!visibleIds.has(roomId)) {
+      group.style.opacity = '0.32';
+      group.classList.remove('is-lit', 'is-selected');
+      sub.textContent = 'Chưa cấp quyền';
+      return;
+    }
+
+    group.style.opacity = '1';
+    const rDevs = devices.filter((d) => d.MaPhong === roomId);
+    const onDevs = rDevs.filter((d) => d.TrangThai === 1);
+    const fanOn = onDevs.some((d) => d.LoaiTB === 'Quat');
+    const lampOn = onDevs.some((d) => d.LoaiTB !== 'Quat');
+
+    group.classList.toggle('is-lit', lampOn || onDevs.length > 0);
+    group.classList.toggle('is-selected', String(state.selectedRoomId) === String(roomId));
+
+    const fanEl = document.getElementById(`fp-fan-${roomId}`);
+    if (fanEl) fanEl.classList.toggle('is-spinning', fanOn);
+
+    if (onDevs.length === 0) {
+      sub.textContent = 'Đang tắt';
+    } else {
+      const watts = onDevs.reduce((s, d) => s + Number(d.CongSuatW || 0), 0);
+      sub.textContent = `${onDevs.length} bật · ${watts}W`;
+    }
+  });
 }
 
 function renderRoomTabs() {
@@ -235,6 +303,7 @@ function renderRoomTabs() {
 function renderDevices() {
   const grid = document.getElementById('deviceGrid');
   const { devices, user } = state.data;
+  const totalMax = Math.max(1, devices.reduce((s, d) => s + Number(d.CongSuatW || 0), 0));
   const filtered =
     state.selectedRoomId === 'all'
       ? devices
@@ -248,6 +317,7 @@ function renderDevices() {
   grid.innerHTML = filtered
     .map((d) => {
       const isOn = d.TrangThai === 1;
+      const pct = isOn ? Math.max(18, Math.min(100, Math.round((Number(d.CongSuatW || 20) / totalMax) * 180))) : 0;
       const deleteBtn =
         user.VaiTro === 'ChuNha'
           ? `<button type="button" class="btn btn-danger-text" data-delete-device="${d.MaTB}" aria-label="Xóa ${escapeHtml(d.TenTB)}">Xóa</button>`
@@ -263,6 +333,7 @@ function renderDevices() {
           <div>
             <h3 class="plate-name">${escapeHtml(d.TenTB)}</h3>
             <div class="plate-meta">${escapeHtml(d.TenPhong)} · GPIO ${d.MaChanGPIO} · ${d.CongSuatW}W</div>
+            <div class="plate-load-bar"><div class="plate-load-fill" style="width:${pct}%"></div></div>
           </div>
           <div class="plate-bottom">
             <div class="plate-state-wrap">
@@ -494,7 +565,7 @@ function connectWebSocket() {
   ws.addEventListener('open', () => {
     state.wsConnected = true;
     document.getElementById('liveDot').classList.remove('is-offline');
-    document.getElementById('liveCaption').textContent = 'Đồng bộ thời gian thực · Đang kết nối';
+    document.getElementById('liveCaption').textContent = 'Đồng bộ thời gian thực · ESP32 MQTT';
     document.getElementById('railSyncBadge').textContent = 'Trực tuyến';
     document.getElementById('railSyncBadge').className = 'status-pill is-live';
   });
@@ -549,6 +620,29 @@ function bindEvents() {
     showToast('Đã chuyển tài khoản');
   });
 
+  // Floorplan room selection
+  document.querySelectorAll('[data-fp-room]').forEach((el) => {
+    const pickRoom = () => {
+      const id = el.dataset.fpRoom;
+      const allowed = state.data?.rooms?.some((r) => String(r.MaPhong) === id);
+      if (!allowed) {
+        showToast('Tài khoản này chưa được cấp quyền phòng này');
+        return;
+      }
+      state.selectedRoomId = state.selectedRoomId === id ? 'all' : id;
+      renderFloorplan();
+      renderRoomTabs();
+      renderDevices();
+    };
+    el.addEventListener('click', pickRoom);
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        pickRoom();
+      }
+    });
+  });
+
   // Quick Scenes
   document.querySelectorAll('[data-scene]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -569,6 +663,7 @@ function bindEvents() {
     const btn = e.target.closest('[data-room]');
     if (!btn) return;
     state.selectedRoomId = btn.dataset.room;
+    renderFloorplan();
     renderRoomTabs();
     renderDevices();
   });
@@ -607,7 +702,7 @@ function bindEvents() {
     }
   });
 
-  // Tap device switch OR tap anywhere on the device card
+  // Device switch & card tap
   document.getElementById('deviceGrid').addEventListener('change', async (e) => {
     const input = e.target.closest('[data-toggle-device]');
     if (!input) return;
@@ -636,9 +731,8 @@ function bindEvents() {
     if (!card) return;
     const input = card.querySelector('[data-toggle-device]');
     if (!input) return;
-    const next = !input.checked;
     try {
-      await toggleDevice(Number(card.dataset.cardDevice), next);
+      await toggleDevice(Number(card.dataset.cardDevice), !input.checked);
     } catch (err) {
       showToast(err.message);
     }
@@ -811,7 +905,6 @@ function bindEvents() {
   });
 }
 
-// Bump cache busting gently via sw update
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then((reg) => reg.update()).catch(() => {});
 }
