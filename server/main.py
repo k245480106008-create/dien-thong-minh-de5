@@ -90,6 +90,16 @@ app = FastAPI(
 )
 
 
+@app.middleware("http")
+async def no_stale_ui_cache(request: Request, call_next):
+    response = await call_next(request)
+    p = request.url.path
+    if p == "/" or p.endswith((".html", ".css", ".js")):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+    return response
+
+
 def get_user_id(request: Request) -> int:
     raw = request.headers.get("x-user-id") or request.query_params.get("userId") or "1"
     try:
