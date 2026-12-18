@@ -5,12 +5,12 @@ import os
 import random
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
 import paho.mqtt.client as mqtt
 
-from .db import get_conn
+from .db import can_user_control_device, get_conn, get_system_settings, set_system_setting
 
 MQTT_BROKER_HOST = os.getenv("MQTT_BROKER_HOST", "broker.emqx.io")
 MQTT_BROKER_PORT = int(os.getenv("MQTT_BROKER_PORT", "1883"))
@@ -26,6 +26,7 @@ class IoTBridge:
         self.topic_prefix = TOPIC_PREFIX
         self.broker_url = f"mqtt://{MQTT_BROKER_HOST}:{MQTT_BROKER_PORT}"
         self.last_schedule_minute = ""
+        self.last_presence_tick = 0.0
         self._stop_event = threading.Event()
         self.packet_log: list[dict[str, str]] = [
             {
@@ -35,6 +36,10 @@ class IoTBridge:
                 "payload": "Python IoT Bridge Online (Ready)",
             }
         ]
+
+    def notify_change(self, event_type: str = "structure_updated", extra: dict[str, Any] | None = None) -> None:
+        payload = {"type": event_type, **(extra or {})}
+        self.on_state_changed(payload)
 
     def record_packet(self, direction: str, topic: str, payload: Any) -> None:
         self.packet_log.insert(
@@ -46,13 +51,13 @@ class IoTBridge:
                 "payload": str(payload),
             },
         )
-        if len(self.packet_log) > 20:
+        if len(self.packet_log) > 25:
             self.packet_log.pop()
 
     def start(self) -> None:
         self._connect_mqtt()
-        scheduler_thread = threading.Thread(target=self._scheduler_loop, daemon=True)
-        scheduler_thread.start()
+        worker = threading.Thread(target=self._background_loop, daemon=True)
+        worker.start()
 
     def stop(self) -> None:
         self._stop_event.set()
@@ -74,12 +79,12 @@ class IoTBridge:
                 c.subscribe(f"{TOPIC_PREFIX}/sensor/#")
                 c.subscribe(f"{TOPIC_PREFIX}/status")
                 self.record_packet("SYS", f"{TOPIC_PREFIX}/#", "MQTT Connected (EMQX)")
-                self.on_state_changed({"type": "iot_status"})
+                self.notify_change("iot_status")
 
             def on_disconnect(c: mqtt.Client, userdata: Any, flags: Any, rc: Any, props: Any = None) -> None:
                 if self.mqtt_connected:
                     self.mqtt_connected = False
-                    self.on_state_changed({"type": "iot_status"})
+                    self.notify_change("iot_status")
 
             def on_message(c: mqtt.Client, userdata: Any, msg: mqtt.MQTTMessage) -> None:
                 payload = msg.payload.decode("utf-8", errors="ignore").strip()
@@ -93,6 +98,15 @@ class IoTBridge:
             self.mqtt_client = client
         except Exception:
             self.mqtt_connected = False
+
+    def _publish(self, subtopic: str, payload: str, retain: bool = True) -> None:
+        full_topic = f"{TOPIC_PREFIX}/{subtopic}"
+        self.record_packet("TX", full_topic, payload)
+        if self.mqtt_connected and self.mqtt_client is not None:
+            try:
+                self.mqtt_client.publish(full_topic, payload, qos=0, retain=retain)
+            except Exception:
+                pass
 
     def _handle_incoming_mqtt(self, topic: str, payload: str) -> None:
         if topic.startswith(f"{TOPIC_PREFIX}/state/"):
@@ -139,10 +153,18 @@ class IoTBridge:
             now = datetime.now(timezone.utc).isoformat()
             status_text = "Online" if self.esp32_online else "Offline"
 
-            conn.execute(
-                "UPDATE ThietBi SET TrangThai = ?, TrangThaiKetNoi = ? WHERE MaTB = ?",
-                (normalized, status_text, device_id),
-            )
+            # Khi tắt thiết bị thì xóa luôn hẹn giờ đếm ngược cũ
+            if normalized == 0:
+                conn.execute(
+                    "UPDATE ThietBi SET TrangThai = 0, TrangThaiKetNoi = ?, HenTatLuc = NULL WHERE MaTB = ?",
+                    (status_text, device_id),
+                )
+            else:
+                conn.execute(
+                    "UPDATE ThietBi SET TrangThai = 1, TrangThaiKetNoi = ? WHERE MaTB = ?",
+                    (status_text, device_id),
+                )
+
             conn.execute(
                 """INSERT INTO NhatKyHoatDong (MaTB, MaND, HanhDong, NguonLenh, ThoiGian)
                    VALUES (?, ?, ?, ?, ?)""",
@@ -154,23 +176,150 @@ class IoTBridge:
             conn.close()
 
         gpio = updated["MaChanGPIO"]
-        self.record_packet("TX", f"{TOPIC_PREFIX}/cmd/{gpio}", "1" if normalized else "0")
-        if publish_mqtt and self.mqtt_connected and self.mqtt_client is not None:
-            try:
-                self.mqtt_client.publish(f"{TOPIC_PREFIX}/cmd/{gpio}", "1" if normalized else "0", qos=0, retain=True)
-            except Exception:
-                pass
+        if publish_mqtt:
+            self._publish(f"cmd/{gpio}", "1" if normalized else "0", retain=True)
+        else:
+            self.record_packet("RX", f"{TOPIC_PREFIX}/state/{gpio}", "1" if normalized else "0")
 
-        self.on_state_changed(
-            {
-                "type": "device_updated",
-                "deviceId": device_id,
-                "gpio": gpio,
-                "state": normalized,
-                "source": source,
-            }
+        self.notify_change(
+            "device_updated",
+            {"deviceId": device_id, "gpio": gpio, "state": normalized, "source": source},
         )
         return updated
+
+    def set_device_level(self, device_id: int, level: int, user_id: int | None, source: str = "Chỉnh mức hoạt động") -> dict[str, Any] | None:
+        lvl = max(10, min(100, int(level)))
+        conn = get_conn()
+        try:
+            row = conn.execute("SELECT * FROM ThietBi WHERE MaTB = ?", (device_id,)).fetchone()
+            if not row:
+                return None
+            was_off = row["TrangThai"] == 0
+            conn.execute("UPDATE ThietBi SET DoSang = ?, TrangThai = 1 WHERE MaTB = ?", (lvl, device_id))
+            conn.execute(
+                """INSERT INTO NhatKyHoatDong (MaTB, MaND, HanhDong, NguonLenh, ThoiGian)
+                   VALUES (?, ?, 'BAT', ?, ?)""",
+                (device_id, user_id, f"{source} ({lvl}%)", datetime.now(timezone.utc).isoformat()),
+            )
+            conn.commit()
+            updated = dict(conn.execute("SELECT * FROM ThietBi WHERE MaTB = ?", (device_id,)).fetchone())
+        finally:
+            conn.close()
+
+        gpio = updated["MaChanGPIO"]
+        if was_off:
+            self._publish(f"cmd/{gpio}", "1", retain=True)
+        self._publish(f"level/{gpio}", str(lvl), retain=True)
+        self.notify_change("device_updated", {"deviceId": device_id, "level": lvl})
+        return updated
+
+    def set_device_kelvin(self, device_id: int, kelvin: int, user_id: int | None) -> dict[str, Any] | None:
+        k = 2700 if kelvin < 3400 else (4000 if kelvin < 5200 else 6500)
+        conn = get_conn()
+        try:
+            row = conn.execute("SELECT * FROM ThietBi WHERE MaTB = ?", (device_id,)).fetchone()
+            if not row:
+                return None
+            conn.execute("UPDATE ThietBi SET NhietDoMau = ?, TrangThai = 1 WHERE MaTB = ?", (k, device_id))
+            conn.commit()
+            updated = dict(conn.execute("SELECT * FROM ThietBi WHERE MaTB = ?", (device_id,)).fetchone())
+        finally:
+            conn.close()
+
+        self._publish(f"cmd/{updated['MaChanGPIO']}", "1", retain=True)
+        self._publish(f"kelvin/{updated['MaChanGPIO']}", str(k), retain=True)
+        self.notify_change("device_updated", {"deviceId": device_id, "kelvin": k})
+        return updated
+
+    def set_countdown_timer(self, device_id: int, minutes: int, user_id: int | None, source: str = "Hẹn tắt đếm ngược") -> dict[str, Any] | None:
+        conn = get_conn()
+        try:
+            row = conn.execute("SELECT * FROM ThietBi WHERE MaTB = ?", (device_id,)).fetchone()
+            if not row:
+                return None
+            if minutes <= 0:
+                conn.execute("UPDATE ThietBi SET HenTatLuc = NULL WHERE MaTB = ?", (device_id,))
+            else:
+                target_iso = (datetime.now(timezone.utc) + timedelta(minutes=minutes)).isoformat()
+                conn.execute(
+                    "UPDATE ThietBi SET TrangThai = 1, HenTatLuc = ? WHERE MaTB = ?",
+                    (target_iso, device_id),
+                )
+                conn.execute(
+                    """INSERT INTO NhatKyHoatDong (MaTB, MaND, HanhDong, NguonLenh, ThoiGian)
+                       VALUES (?, ?, 'BAT', ?, ?)""",
+                    (device_id, user_id, f"{source} ({minutes} phút)", datetime.now(timezone.utc).isoformat()),
+                )
+            conn.commit()
+            updated = dict(conn.execute("SELECT * FROM ThietBi WHERE MaTB = ?", (device_id,)).fetchone())
+        finally:
+            conn.close()
+
+        if minutes > 0:
+            self._publish(f"cmd/{updated['MaChanGPIO']}", "1", retain=True)
+        self.notify_change("device_updated", {"deviceId": device_id})
+        return updated
+
+    def set_all_devices(self, target_state: int, user_id: int, source: str) -> int:
+        conn = get_conn()
+        try:
+            devices = [dict(r) for r in conn.execute("SELECT MaTB, TrangThai FROM ThietBi ORDER BY MaTB").fetchall()]
+        finally:
+            conn.close()
+        changed = 0
+        for d in devices:
+            if can_user_control_device(user_id, d["MaTB"]) and d["TrangThai"] != target_state:
+                self.apply_device_state(d["MaTB"], target_state, user_id, source, True)
+                changed += 1
+        return changed
+
+    def run_scene(self, scene_id: str, user_id: int, source: str) -> int:
+        conn = get_conn()
+        try:
+            devices = [dict(r) for r in conn.execute("SELECT * FROM ThietBi ORDER BY MaTB").fetchall()]
+        finally:
+            conn.close()
+
+        scenes = {
+            "ve-nha": {"on": [26, 12], "off": [], "kelvin": 4000, "level": 90},
+            "thu-gian": {"on": [26, 27], "off": [12], "kelvin": 2700, "level": 55},
+            "di-ngu": {"on": [14], "off": [26, 27, 12], "kelvin": 2700, "level": 30},
+            "ra-ngoai": {"on": [], "off": [d["MaChanGPIO"] for d in devices], "kelvin": None, "level": None},
+        }
+        sc = scenes.get(scene_id)
+        if not sc:
+            return 0
+        changed = 0
+        for d in devices:
+            if not can_user_control_device(user_id, d["MaTB"]):
+                continue
+            gpio = d["MaChanGPIO"]
+            if gpio in sc["on"]:
+                if d["TrangThai"] != 1:
+                    self.apply_device_state(d["MaTB"], 1, user_id, source, True)
+                    changed += 1
+                if d["LoaiTB"] == "Den" and sc["level"]:
+                    self.set_device_level(d["MaTB"], sc["level"], user_id, source)
+                if d["LoaiTB"] == "Den" and sc["kelvin"]:
+                    self.set_device_kelvin(d["MaTB"], sc["kelvin"], user_id)
+            elif gpio in sc["off"] and d["TrangThai"] != 0:
+                self.apply_device_state(d["MaTB"], 0, user_id, source, True)
+                changed += 1
+        return changed
+
+    def trigger_sos_alarm(self, user_id: int) -> None:
+        set_system_setting("alarm_triggered", "1")
+        set_system_setting("security_mode", "DiVang")
+        # Bật sáng toàn bộ đèn cảnh báo đột nhập (giống Loxone Security Alarm)
+        conn = get_conn()
+        try:
+            lamps = [dict(r) for r in conn.execute("SELECT MaTB FROM ThietBi WHERE LoaiTB = 'Den'").fetchall()]
+        finally:
+            conn.close()
+        for lamp in lamps:
+            self.apply_device_state(lamp["MaTB"], 1, user_id, "CẢNH BÁO AN NINH (SOS)", True)
+        self._publish("alarm", "SOS_ON", retain=False)
+        self.notify_change("security_updated")
 
     def simulate_physical_button(self, gpio: int) -> dict[str, Any] | None:
         conn = get_conn()
@@ -204,15 +353,9 @@ class IoTBridge:
         self.record_packet("RX", f"{TOPIC_PREFIX}/sensor/{loai_cb.lower()}", f"{rounded}{don_vi}")
         triggered = self._evaluate_automation_rules(sensor_id, rounded)
 
-        self.on_state_changed(
-            {
-                "type": "sensor_updated",
-                "sensorId": sensor_id,
-                "loaiCB": loai_cb,
-                "value": rounded,
-                "source": source,
-                "triggeredRules": triggered,
-            }
+        self.notify_change(
+            "sensor_updated",
+            {"sensorId": sensor_id, "loaiCB": loai_cb, "value": rounded, "source": source, "triggeredRules": triggered},
         )
         return {"sensorId": sensor_id, "value": rounded, "triggeredRules": triggered}
 
@@ -265,10 +408,32 @@ class IoTBridge:
                 )
         return triggered
 
-    def _scheduler_loop(self) -> None:
+    def _background_loop(self) -> None:
+        """Luồng nền thuần Python: Hẹn giờ hàng ngày + Hẹn tắt đếm ngược + Giả lập có người ở nhà."""
         while not self._stop_event.is_set():
-            now = datetime.now()
-            hhmm = now.strftime("%H:%M")
+            now_utc = datetime.now(timezone.utc)
+
+            # 1. Kiểm tra hẹn tắt đếm ngược (Countdown Auto-Off)
+            conn = get_conn()
+            try:
+                timed_devs = [
+                    dict(r)
+                    for r in conn.execute(
+                        "SELECT MaTB, HenTatLuc FROM ThietBi WHERE TrangThai = 1 AND HenTatLuc IS NOT NULL"
+                    ).fetchall()
+                ]
+            finally:
+                conn.close()
+            for td in timed_devs:
+                try:
+                    deadline = datetime.fromisoformat(td["HenTatLuc"])
+                    if now_utc >= deadline:
+                        self.apply_device_state(td["MaTB"], 0, None, "Tự động tắt (Hết giờ đếm ngược)", True)
+                except Exception:
+                    pass
+
+            # 2. Kiểm tra lịch hẹn giờ cố định theo phút (HH:MM)
+            hhmm = datetime.now().strftime("%H:%M")
             if hhmm != self.last_schedule_minute:
                 self.last_schedule_minute = hhmm
                 conn = get_conn()
@@ -281,7 +446,6 @@ class IoTBridge:
                     ]
                 finally:
                     conn.close()
-
                 for sch in due:
                     target_state = 1 if sch["HanhDong"] == "BAT" else 0
                     conn = get_conn()
@@ -290,14 +454,35 @@ class IoTBridge:
                     finally:
                         conn.close()
                     if dev and dev["TrangThai"] != target_state:
+                        self.apply_device_state(dev["MaTB"], target_state, None, f"Hẹn giờ tự động ({hhmm})", True)
+
+            # 3. Giả lập có người ở nhà (Loxone Presence Simulation) – luân phiên đèn mỗi 45 giây khi Đi vắng
+            settings = get_system_settings()
+            if settings.get("security_mode") == "DiVang" and settings.get("presence_sim") == "1":
+                now_ts = time.time()
+                if now_ts - self.last_presence_tick >= 45:
+                    self.last_presence_tick = now_ts
+                    conn = get_conn()
+                    try:
+                        lamps = [
+                            dict(r)
+                            for r in conn.execute(
+                                "SELECT MaTB, TrangThai FROM ThietBi WHERE LoaiTB = 'Den' ORDER BY MaTB"
+                            ).fetchall()
+                        ]
+                    finally:
+                        conn.close()
+                    if lamps:
+                        pick = random.choice(lamps)
                         self.apply_device_state(
-                            dev["MaTB"],
-                            target_state,
+                            pick["MaTB"],
+                            0 if pick["TrangThai"] else 1,
                             None,
-                            f"Hẹn giờ tự động ({hhmm})",
+                            "Giả lập có người ở nhà (An ninh)",
                             True,
                         )
-            time.sleep(5)
+
+            time.sleep(2)
 
     def get_status(self) -> dict[str, Any]:
         return {

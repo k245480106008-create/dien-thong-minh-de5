@@ -21,6 +21,12 @@ def _rows_to_dicts(rows: list[sqlite3.Row]) -> list[dict[str, Any]]:
     return [dict(r) for r in rows]
 
 
+def _ensure_column(conn: sqlite3.Connection, table: str, col: str, col_def: str) -> None:
+    cols = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    if col not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {col_def}")
+
+
 def init_database() -> None:
     conn = get_conn()
     try:
@@ -60,6 +66,9 @@ def init_database() -> None:
               TrangThaiKetNoi TEXT NOT NULL DEFAULT 'Online',
               CongSuatW INTEGER NOT NULL DEFAULT 20,
               MaPhong INTEGER NOT NULL,
+              DoSang INTEGER NOT NULL DEFAULT 100,
+              NhietDoMau INTEGER NOT NULL DEFAULT 3000,
+              HenTatLuc TEXT DEFAULT NULL,
               FOREIGN KEY (MaPhong) REFERENCES Phong(MaPhong) ON DELETE CASCADE
             );
 
@@ -107,11 +116,55 @@ def init_database() -> None:
               FOREIGN KEY (MaTB) REFERENCES ThietBi(MaTB) ON DELETE CASCADE,
               FOREIGN KEY (MaND) REFERENCES NguoiDung(MaND) ON DELETE SET NULL
             );
+
+            CREATE TABLE IF NOT EXISTS CauHinhHeThong (
+              Khoa TEXT PRIMARY KEY,
+              GiaTri TEXT NOT NULL
+            );
             """
         )
+
+        # Nâng cấp an toàn nếu file SQLite cũ chưa có cột Dimmer / Kelvin / Hẹn giờ đếm ngược
+        _ensure_column(conn, "ThietBi", "DoSang", "INTEGER NOT NULL DEFAULT 100")
+        _ensure_column(conn, "ThietBi", "NhietDoMau", "INTEGER NOT NULL DEFAULT 3000")
+        _ensure_column(conn, "ThietBi", "HenTatLuc", "TEXT DEFAULT NULL")
+
+        # Khởi tạo mặc định trạng thái An ninh & Giả lập có người
+        default_settings = {
+            "security_mode": "ONha",       # ONha | NguDem | DiVang
+            "presence_sim": "0",           # 0 | 1 (Loxone Presence Simulation)
+            "alarm_triggered": "0",        # 0 | 1 (Báo động SOS)
+        }
+        for k, v in default_settings.items():
+            conn.execute(
+                "INSERT OR IGNORE INTO CauHinhHeThong (Khoa, GiaTri) VALUES (?, ?)", (k, v)
+            )
+
         count = conn.execute("SELECT COUNT(*) AS cnt FROM NguoiDung").fetchone()["cnt"]
         if count == 0:
             _seed_initial_data(conn)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_system_settings() -> dict[str, str]:
+    conn = get_conn()
+    try:
+        rows = conn.execute("SELECT Khoa, GiaTri FROM CauHinhHeThong").fetchall()
+        return {r["Khoa"]: r["GiaTri"] for r in rows}
+    finally:
+        conn.close()
+
+
+def set_system_setting(key: str, value: str) -> None:
+    conn = get_conn()
+    try:
+        conn.execute(
+            """INSERT INTO CauHinhHeThong (Khoa, GiaTri) VALUES (?, ?)
+               ON CONFLICT(Khoa) DO UPDATE SET GiaTri = excluded.GiaTri""",
+            (key, str(value)),
+        )
         conn.commit()
     finally:
         conn.close()
@@ -135,19 +188,19 @@ def _seed_initial_data(conn: sqlite3.Connection) -> None:
 
     cur.execute(
         "INSERT INTO Phong (TenPhong, MoTa, MaChuNha) VALUES (?, ?, ?)",
-        ("Phòng khách", "Tầng 1 – khu vực sinh hoạt chung", admin_id),
+        ("Phòng khách", "Tầng 1 – Không gian sinh hoạt chung", admin_id),
     )
     living_id = cur.lastrowid
 
     cur.execute(
         "INSERT INTO Phong (TenPhong, MoTa, MaChuNha) VALUES (?, ?, ?)",
-        ("Phòng ngủ", "Tầng 2 – phòng ngủ chính", admin_id),
+        ("Phòng ngủ", "Tầng 2 – Phòng ngủ chính", admin_id),
     )
     bed_id = cur.lastrowid
 
     cur.execute(
         "INSERT INTO Phong (TenPhong, MoTa, MaChuNha) VALUES (?, ?, ?)",
-        ("Sân & Cổng", "Khu vực ngoài trời & cổng trước", admin_id),
+        ("Sân & Cổng", "Khu vực ngoại thất & cổng trước", admin_id),
     )
     gate_id = cur.lastrowid
 
@@ -157,29 +210,29 @@ def _seed_initial_data(conn: sqlite3.Connection) -> None:
     )
 
     cur.execute(
-        """INSERT INTO ThietBi (TenTB, LoaiTB, MaChanGPIO, TrangThai, TrangThaiKetNoi, CongSuatW, MaPhong)
-           VALUES (?, ?, ?, ?, 'Online', ?, ?)""",
-        ("Đèn phòng khách", "Den", 26, 1, 40, living_id),
+        """INSERT INTO ThietBi (TenTB, LoaiTB, MaChanGPIO, TrangThai, TrangThaiKetNoi, CongSuatW, MaPhong, DoSang, NhietDoMau)
+           VALUES (?, ?, ?, ?, 'Online', ?, ?, ?, ?)""",
+        ("Đèn phòng khách", "Den", 26, 1, 40, living_id, 85, 2700),
     )
     d1 = cur.lastrowid
 
     cur.execute(
-        """INSERT INTO ThietBi (TenTB, LoaiTB, MaChanGPIO, TrangThai, TrangThaiKetNoi, CongSuatW, MaPhong)
-           VALUES (?, ?, ?, ?, 'Online', ?, ?)""",
-        ("Quạt trần phòng khách", "Quat", 27, 0, 75, living_id),
+        """INSERT INTO ThietBi (TenTB, LoaiTB, MaChanGPIO, TrangThai, TrangThaiKetNoi, CongSuatW, MaPhong, DoSang, NhietDoMau)
+           VALUES (?, ?, ?, ?, 'Online', ?, ?, ?, ?)""",
+        ("Quạt trần phòng khách", "Quat", 27, 0, 75, living_id, 66, 4000),
     )
     d2 = cur.lastrowid
 
     cur.execute(
-        """INSERT INTO ThietBi (TenTB, LoaiTB, MaChanGPIO, TrangThai, TrangThaiKetNoi, CongSuatW, MaPhong)
-           VALUES (?, ?, ?, ?, 'Online', ?, ?)""",
-        ("Đèn phòng ngủ", "Den", 14, 0, 25, bed_id),
+        """INSERT INTO ThietBi (TenTB, LoaiTB, MaChanGPIO, TrangThai, TrangThaiKetNoi, CongSuatW, MaPhong, DoSang, NhietDoMau)
+           VALUES (?, ?, ?, ?, 'Online', ?, ?, ?, ?)""",
+        ("Đèn phòng ngủ", "Den", 14, 0, 25, bed_id, 60, 2700),
     )
 
     cur.execute(
-        """INSERT INTO ThietBi (TenTB, LoaiTB, MaChanGPIO, TrangThai, TrangThaiKetNoi, CongSuatW, MaPhong)
-           VALUES (?, ?, ?, ?, 'Online', ?, ?)""",
-        ("Đèn cổng tự động", "Den", 12, 0, 50, gate_id),
+        """INSERT INTO ThietBi (TenTB, LoaiTB, MaChanGPIO, TrangThai, TrangThaiKetNoi, CongSuatW, MaPhong, DoSang, NhietDoMau)
+           VALUES (?, ?, ?, ?, 'Online', ?, ?, ?, ?)""",
+        ("Đèn cổng tự động", "Den", 12, 0, 50, gate_id, 100, 4000),
     )
     d4 = cur.lastrowid
 
@@ -311,6 +364,8 @@ def get_full_state_for_user(user_id: int) -> dict[str, Any] | None:
             ).fetchall()
         )
 
+        settings = get_system_settings()
+
         return {
             "user": user,
             "users": users,
@@ -321,6 +376,11 @@ def get_full_state_for_user(user_id: int) -> dict[str, Any] | None:
             "schedules": schedules,
             "rules": rules,
             "logs": logs,
+            "security": {
+                "mode": settings.get("security_mode", "ONha"),
+                "presenceSim": settings.get("presence_sim", "0") == "1",
+                "alarmTriggered": settings.get("alarm_triggered", "0") == "1",
+            },
         }
     finally:
         conn.close()

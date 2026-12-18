@@ -1,0 +1,17 @@
+{% if results %}
+<div class="city-search-list">
+  {% for item in results %}
+  <form hx-post="/ui/weather/city" hx-target="#workspace" hx-swap="outerHTML">
+    <input type="hidden" name="city" value="{{ item.name }}" />
+    <input type="hidden" name="lat" value="{{ item.lat }}" />
+    <input type="hidden" name="lon" value="{{ item.lon }}" />
+    <button type="submit" class="city-search-row">
+      <span class="city-search-name">{{ item.name }}</span>
+      <span class="city-search-meta">{{ item.admin }}{% if item.country %} · {{ item.country }}{% endif %}</span>
+    </button>
+  </form>
+  {% endfor %}
+</div>
+{% elif query %}
+<p class="city-search-empty">Không tìm thấy địa phương khớp “{{ query }}”. Hãy thử tên tỉnh/thành phố không dấu hoặc có dấu.</p>
+{% endif %}

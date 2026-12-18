@@ -1,0 +1,1078 @@
+<div id="workspace" class="console-shell" hx-get="/ui/workspace" hx-trigger="sse:refresh delay:450ms" hx-swap="outerHTML">
+
+  {% if toast %}
+  <div id="toastHost" hx-swap-oob="true" class="toast-host" aria-live="polite">
+    <div class="toast toast-{{ toast_type }}" role="status">
+      <span class="toast-dot"></span>
+      <span>{{ toast }}</span>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- =======================================================================
+       TOP ARCHITECTURAL HEADER (CONTROL4 / SAVANT STYLE — NO LEFT SIDEBAR)
+       ======================================================================= -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-cluster">
+        <span class="brand-mark" aria-hidden="true">SH</span>
+        <div class="brand-copy">
+          <div class="brand-title">NHÀ CỦA MINH</div>
+          <div class="brand-status">
+            <span class="status-dot {{ 'is-live' if iot.mqttConnected else 'is-warn' }}"></span>
+            <span>{{ 'MQTT · EMQX Trực tuyến' if iot.mqttConnected else 'ESP32 Cục bộ' }}</span>
+            <span class="sep">·</span>
+            <span class="mono">{{ clock_vn }}</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="top-nav" aria-label="Điều hướng chính">
+        <button type="button" class="nav-tab {{ 'is-active' if session.tab == 'control' else '' }}"
+                hx-post="/ui/tab/control" hx-target="#workspace" hx-swap="outerHTML">Không gian</button>
+        <button type="button" class="nav-tab {{ 'is-active' if session.tab == 'energy' else '' }}"
+                hx-post="/ui/tab/energy" hx-target="#workspace" hx-swap="outerHTML">Điện năng EVN</button>
+        <button type="button" class="nav-tab {{ 'is-active' if session.tab == 'automation' else '' }}"
+                hx-post="/ui/tab/automation" hx-target="#workspace" hx-swap="outerHTML">Tự động &amp; An ninh</button>
+        <button type="button" class="nav-tab {{ 'is-active' if session.tab == 'hardware' else '' }}"
+                hx-post="/ui/tab/hardware" hx-target="#workspace" hx-swap="outerHTML">Mạch ESP32</button>
+        <button type="button" class="nav-tab {{ 'is-active' if session.tab == 'logs' else '' }}"
+                hx-post="/ui/tab/logs" hx-target="#workspace" hx-swap="outerHTML">Nhật ký</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <label class="sr-only" for="userSwitch">Tài khoản đang dùng</label>
+        <select id="userSwitch" name="user_id" class="user-select"
+                hx-post="/ui/user" hx-target="#workspace" hx-swap="outerHTML" hx-trigger="change">
+          {% for u in state.users %}
+          <option value="{{ u.MaND }}" {{ 'selected' if u.MaND == user.MaND else '' }}>{{ u.HoTen }}</option>
+          {% endfor %}
+        </select>
+
+        <button type="button" class="btn-outline" popovertarget="qrPopover">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h7"/>
+          </svg>
+          <span>App &amp; QR</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- SOS EMERGENCY BANNER -->
+  {% if state.security.alarmTriggered %}
+  <div class="sos-banner" role="alert">
+    <div class="sos-banner-inner">
+      <div class="sos-msg">
+        <span class="sos-pulse"></span>
+        <strong>BÁO ĐỘNG KHẨN CẤP (SOS) ĐANG KÍCH HOẠT</strong>
+        <span>— Toàn bộ hệ thống đèn đã bật sáng 100% ở mức 6500K để cảnh báo.</span>
+      </div>
+      <button type="button" class="btn-sos-clear"
+              hx-post="/ui/security/sos" hx-target="#workspace" hx-swap="outerHTML">Tắt báo động</button>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- INTEGRATED VIETNAMESE COMMAND RIBBON (100% PYTHON NLP) -->
+  <section class="command-ribbon" aria-label="Lệnh điều khiển tiếng Việt">
+    <div class="command-ribbon-inner">
+      <form class="command-form" hx-post="/ui/command" hx-target="#workspace" hx-swap="outerHTML">
+        <span class="cmd-prompt" aria-hidden="true">›</span>
+        <input type="text" name="command" class="cmd-input" autocomplete="off"
+               placeholder="Ra lệnh tiếng Việt: “bật đèn khách 40%”, “quạt mức 3”, “hẹn tắt đèn ngủ 15 phút”, “chống trộm”..." />
+        <button type="submit" class="cmd-submit">Thực hiện</button>
+      </form>
+      <div class="cmd-chips" aria-label="Lệnh mẫu 1 chạm">
+        <button type="button" class="cmd-chip" hx-post="/ui/command" hx-vals='{"command":"bật đèn khách 40% ánh sáng ấm"}' hx-target="#workspace" hx-swap="outerHTML">Đèn khách 40% ấm</button>
+        <button type="button" class="cmd-chip" hx-post="/ui/command" hx-vals='{"command":"quạt mức 3"}' hx-target="#workspace" hx-swap="outerHTML">Quạt mức 3</button>
+        <button type="button" class="cmd-chip" hx-post="/ui/command" hx-vals='{"command":"hẹn tắt đèn phòng khách 15 phút"}' hx-target="#workspace" hx-swap="outerHTML">Hẹn tắt 15p</button>
+        <button type="button" class="cmd-chip" hx-post="/ui/command" hx-vals='{"command":"chống trộm"}' hx-target="#workspace" hx-swap="outerHTML">Chống trộm</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       MAIN WORKSPACE CONTENT
+       ======================================================================= -->
+  <main class="main-canvas">
+
+    <!-- *********************************************************************
+         TAB 1: KHÔNG GIAN & ĐIỀU KHIỂN TRỰC QUAN (SAVANT × LUTRON × CONTROL4)
+         ********************************************************************* -->
+    {% if session.tab == 'control' %}
+
+    <!-- HERO: FULL-BLEED INTERACTIVE ARCHITECTURAL ROOM STAGE (SAVANT TRUEIMAGE) -->
+    <section class="room-stage" aria-label="Không gian phòng trực quan">
+      <img class="stage-photo" src="{{ visual.img }}" alt="{{ visual.title }}"
+           style="filter: brightness({{ img_brightness }}) contrast(1.04);" />
+      <div class="stage-tint" style="background: {{ tint_css }};"></div>
+      <div class="stage-scrim"></div>
+
+      <!-- Stage Header Overlay -->
+      <div class="stage-top">
+        <div class="stage-heading">
+          <div class="stage-kicker">{{ visual.kicker }} · {{ greeting }}</div>
+          <h1 class="stage-title">{{ visual.title }}</h1>
+          <div class="stage-meta">
+            <span><strong>{{ active_scoped_count }}/{{ scoped_devices|length }}</strong> thiết bị hoạt động</span>
+            <span class="sep">·</span>
+            <span class="mono">{{ energy.total_watts }} W</span>
+            <span class="sep">·</span>
+            <span>Nhấn trực tiếp vào điểm chạm trên ảnh để bật/tắt</span>
+          </div>
+        </div>
+
+        <div class="stage-actions">
+          {% if session.room != 'all' %}
+          <button type="button" class="glass-btn"
+                  hx-post="/ui/room/{{ session.room }}/all/1" hx-target="#workspace" hx-swap="outerHTML">Bật phòng</button>
+          <button type="button" class="glass-btn"
+                  hx-post="/ui/room/{{ session.room }}/all/0" hx-target="#workspace" hx-swap="outerHTML">Tắt phòng</button>
+          {% endif %}
+          <button type="button" class="glass-btn glass-btn-danger"
+                  hx-post="/ui/house/off" hx-target="#workspace" hx-swap="outerHTML">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>
+            </svg>
+            <span>Tắt tất cả nhà</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Interactive Photo Hotspots (Click directly on ceiling lamp / fan / gate) -->
+      <div class="hotspot-layer">
+        {% for h in stage_hotspots %}
+        <button type="button"
+                class="hotspot-pin {{ 'is-on' if h.TrangThai else 'is-off' }}"
+                style="left: {{ h.hx }}%; top: {{ h.hy }}%;"
+                hx-post="/ui/device/{{ h.MaTB }}/toggle"
+                hx-target="#workspace" hx-swap="outerHTML"
+                title="Nhấn để {{ 'tắt' if h.TrangThai else 'bật' }} {{ h.TenTB }}">
+          <span class="hotspot-beacon"></span>
+          <span class="hotspot-label">{{ h.TenTB }}</span>
+          <span class="hotspot-val mono">
+            {% if h.TrangThai %}
+              {% if h.LoaiTB == 'Quat' %}Cấp {{ h.FanLevel }}{% else %}{{ h.DoSang }}%{% endif %}
+            {% else %}Tắt{% endif %}
+          </span>
+        </button>
+        {% endfor %}
+      </div>
+
+      <!-- Bottom Room Photographic Filmstrip -->
+      <div class="room-filmstrip" role="tablist" aria-label="Chọn không gian">
+        <button type="button" class="film-item {{ 'is-active' if session.room == 'all' else '' }}"
+                hx-post="/ui/room/all" hx-target="#workspace" hx-swap="outerHTML">
+          <img src="/rooms/living.jpg" alt="" class="film-thumb" />
+          <div class="film-copy">
+            <span class="film-name">Toàn bộ nhà</span>
+            <span class="film-count mono">{{ active_all_count }}/{{ devices|length }} bật</span>
+          </div>
+        </button>
+
+        {% for rc in room_cards %}
+        <button type="button" class="film-item {{ 'is-active' if rc.is_active else '' }}"
+                hx-post="/ui/room/{{ rc.MaPhong }}" hx-target="#workspace" hx-swap="outerHTML">
+          <img src="{{ rc.img }}" alt="" class="film-thumb" />
+          <div class="film-copy">
+            <span class="film-name">{{ rc.TenPhong }}</span>
+            <span class="film-count mono">{{ rc.on_count }}/{{ rc.total_count }} bật</span>
+          </div>
+        </button>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- UNIFIED ARCHITECTURAL TELEMETRY LEDGER (INDOOR + OUTDOOR + EVN/GUARD) -->
+    <section class="telemetry-ledger" aria-label="Thông số môi trường và năng lượng">
+      <!-- 1. Indoor Climate DHT22 -->
+      <div class="ledger-col">
+        <div class="ledger-head">
+          <span class="ledger-label">Trong nhà · DHT22</span>
+          <span class="ledger-tag {{ 'tag-hot' if is_hot else 'tag-ok' }}">
+            {{ 'Nóng > 32°C · Tự bật quạt' if is_hot else 'Ổn định' }}
+          </span>
+        </div>
+        <div class="ledger-metrics">
+          <span class="ledger-big mono">{{ "%.1f"|format(indoor_temp) }}°C</span>
+          <span class="ledger-sub mono">{{ indoor_hum }}% RH</span>
+        </div>
+        <div class="ledger-foot">
+          <span class="foot-hint">Thử cảm biến:</span>
+          <div class="mini-steps">
+            <button type="button" class="mini-pill" hx-post="/ui/esp32/temp" hx-vals='{"temp":"24"}' hx-target="#workspace" hx-swap="outerHTML">24°</button>
+            <button type="button" class="mini-pill" hx-post="/ui/esp32/temp" hx-vals='{"temp":"29.4"}' hx-target="#workspace" hx-swap="outerHTML">29°</button>
+            <button type="button" class="mini-pill mini-pill-warn" hx-post="/ui/esp32/temp" hx-vals='{"temp":"35"}' hx-target="#workspace" hx-swap="outerHTML">35°</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Outdoor Live Local Weather -->
+      <div class="ledger-col">
+        <div class="ledger-head">
+          <span class="ledger-label">Ngoài trời · {{ outdoor.city }}</span>
+          <button type="button" class="text-action" popovertarget="weatherPopover">Đổi vị trí</button>
+        </div>
+        <div class="ledger-metrics">
+          <span class="ledger-big mono">
+            {% if outdoor.temp is not none %}{{ outdoor.temp }}°C{% else %}--°C{% endif %}
+          </span>
+          <span class="ledger-sub">{{ outdoor.condition }}</span>
+        </div>
+        <div class="ledger-foot">
+          {% if outdoor.humidity is not none %}
+          <span class="foot-hint mono">Ẩm {{ outdoor.humidity }}% · Gió {{ outdoor.windKmh }} km/h</span>
+          {% endif %}
+          {% if outdoor_delta is not none %}
+          <span class="delta-note">
+            {% if outdoor_delta > 0.5 %}Trong nhà +{{ outdoor_delta }}°C
+            {% elif outdoor_delta < -0.5 %}Trong nhà {{ outdoor_delta }}°C
+            {% else %}Cân bằng nhiệt{% endif %}
+          </span>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- 3. Live EVN Power & Security Guard -->
+      <div class="ledger-col">
+        <div class="ledger-head">
+          <span class="ledger-label">Công suất &amp; An ninh</span>
+          <button type="button" class="text-action"
+                  hx-post="/ui/tab/energy" hx-target="#workspace" hx-swap="outerHTML">Chi tiết EVN →</button>
+        </div>
+        <div class="ledger-metrics">
+          <span class="ledger-big mono">{{ energy.total_watts }} W</span>
+          <span class="ledger-sub mono">~{{ energy.monthly_vnd | vnd }} ₫/th</span>
+        </div>
+        <div class="ledger-foot">
+          <span class="foot-hint">{{ energy.tier_label }}</span>
+          <span class="guard-pill {{ 'is-armed' if state.security.mode != 'ONha' else '' }}">
+            {% if state.security.mode == 'DiVang' %}An ninh: Đi vắng
+            {% elif state.security.mode == 'NguDem' %}An ninh: Ngủ đêm
+            {% else %}An ninh: Ở nhà{% endif %}
+            {% if state.security.presenceSim %} · Giả lập{% endif %}
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ASYMMETRIC CONTROL WORKSPACE (DEVICES DECK + SCENES & GUARD RAIL) -->
+    <section class="control-grid">
+      <!-- LEFT: PRECISION TACTILE DEVICE DECK -->
+      <div class="control-primary">
+        <div class="section-bar">
+          <div>
+            <h2 class="section-title">Điều khiển thiết bị</h2>
+            <p class="section-sub">Điều chỉnh độ sáng, nhiệt độ màu ánh sáng, cấp gió quạt và hẹn giờ tự tắt</p>
+          </div>
+          {% if is_owner %}
+          <button type="button" class="btn-solid" popovertarget="addDevicePopover">+ Thêm thiết bị</button>
+          {% endif %}
+        </div>
+
+        {% if scoped_devices %}
+        <div class="device-grid">
+          {% for d in scoped_devices %}
+          <article class="device-tile {{ 'is-on' if d.TrangThai else 'is-off' }}">
+            <!-- Upper clickable toggle zone -->
+            <div class="device-top">
+              <button type="button" class="device-toggle-area"
+                      hx-post="/ui/device/{{ d.MaTB }}/toggle" hx-target="#workspace" hx-swap="outerHTML">
+                <span class="device-icon-wrap">
+                  {% if d.LoaiTB == 'Quat' %}
+                  <svg class="device-svg {{ 'fan-spin' if d.TrangThai else '' }}"
+                       {% if d.TrangThai %}style="animation-duration: {{ d.SpinSec }};"{% endif %}
+                       viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                    <circle cx="12" cy="12" r="2.2"/>
+                    <path d="M12 9.8C12 6 14.5 3 16.5 4.2S16 9.5 14 11"/>
+                    <path d="M14.2 12C18 12 21 14.5 19.8 16.5S14.5 16 13 14"/>
+                    <path d="M12 14.2C12 18 9.5 21 7.5 19.8S8 14.5 10 13"/>
+                    <path d="M9.8 12C6 12 3 9.5 4.2 7.5S9.5 8 11 10"/>
+                  </svg>
+                  {% elif d.LoaiTB == 'Den' %}
+                  <svg class="device-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                    <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2h6c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/>
+                  </svg>
+                  {% else %}
+                  <svg class="device-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                    <rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9v3M15 9v3M12 15h.01"/>
+                  </svg>
+                  {% endif %}
+                </span>
+
+                <span class="device-info">
+                  <span class="device-name">{{ d.TenTB }}</span>
+                  <span class="device-meta">{{ d.TenPhong }} · <span class="mono">GPIO {{ d.MaChanGPIO }}</span></span>
+                </span>
+
+                <span class="device-right">
+                  <span class="device-power mono">
+                    {% if d.TrangThai %}{{ d.EffectiveW }} W{% else %}Tắt{% endif %}
+                  </span>
+                  <span class="rocker-pill {{ 'is-on' if d.TrangThai else '' }}" aria-hidden="true">
+                    <span class="rocker-thumb"></span>
+                  </span>
+                </span>
+              </button>
+
+              {% if is_owner %}
+              <button type="button" class="device-del-btn"
+                      title="Xóa thiết bị {{ d.TenTB }}"
+                      hx-post="/ui/device/{{ d.MaTB }}/delete"
+                      hx-confirm="Xóa thiết bị {{ d.TenTB }} khỏi hệ thống?"
+                      hx-target="#workspace" hx-swap="outerHTML">×</button>
+              {% endif %}
+            </div>
+
+            <!-- Precision Micro-Controls Strip -->
+            <div class="device-controls">
+              {% if d.LoaiTB == 'Den' %}
+                <!-- Dimmer steps -->
+                <div class="ctrl-group" role="group" aria-label="Độ sáng đèn">
+                  {% for pct in [25, 50, 75, 100] %}
+                  <button type="button"
+                          class="ctrl-step mono {{ 'is-selected' if (d.TrangThai and d.DoSang == pct) else '' }}"
+                          hx-post="/ui/device/{{ d.MaTB }}/level/{{ pct }}"
+                          hx-target="#workspace" hx-swap="outerHTML">{{ pct }}%</button>
+                  {% endfor %}
+                </div>
+
+                <!-- Circadian Kelvin Swatches -->
+                <div class="ctrl-group" role="group" aria-label="Nhiệt độ màu ánh sáng">
+                  <button type="button" title="Vàng ấm 2700K"
+                          class="kelvin-dot k-2700 {{ 'is-selected' if d.NhietDoMau <= 3200 else '' }}"
+                          hx-post="/ui/device/{{ d.MaTB }}/kelvin/2700"
+                          hx-target="#workspace" hx-swap="outerHTML"></button>
+                  <button type="button" title="Trung tính 4000K"
+                          class="kelvin-dot k-4000 {{ 'is-selected' if (d.NhietDoMau > 3200 and d.NhietDoMau < 5500) else '' }}"
+                          hx-post="/ui/device/{{ d.MaTB }}/kelvin/4000"
+                          hx-target="#workspace" hx-swap="outerHTML"></button>
+                  <button type="button" title="Trắng sáng 6500K"
+                          class="kelvin-dot k-6500 {{ 'is-selected' if d.NhietDoMau >= 5500 else '' }}"
+                          hx-post="/ui/device/{{ d.MaTB }}/kelvin/6500"
+                          hx-target="#workspace" hx-swap="outerHTML"></button>
+                </div>
+
+                <!-- Countdown sleep timer -->
+                <div class="ctrl-group ctrl-timer">
+                  {% if d.RemainMin > 0 %}
+                  <button type="button" class="timer-active mono"
+                          hx-post="/ui/device/{{ d.MaTB }}/timer/0"
+                          hx-target="#workspace" hx-swap="outerHTML" title="Nhấn để hủy hẹn tắt">⏱ {{ d.RemainMin }}p ×</button>
+                  {% else %}
+                  <button type="button" class="ctrl-step mono"
+                          hx-post="/ui/device/{{ d.MaTB }}/timer/15"
+                          hx-target="#workspace" hx-swap="outerHTML" title="Hẹn tự tắt sau 15 phút">⏱15p</button>
+                  <button type="button" class="ctrl-step mono"
+                          hx-post="/ui/device/{{ d.MaTB }}/timer/30"
+                          hx-target="#workspace" hx-swap="outerHTML" title="Hẹn tự tắt sau 30 phút">30p</button>
+                  {% endif %}
+                </div>
+
+              {% elif d.LoaiTB == 'Quat' %}
+                <!-- 3 Wind Gears -->
+                <div class="ctrl-group" role="group" aria-label="Cấp độ quạt">
+                  <button type="button"
+                          class="ctrl-step {{ 'is-selected' if (d.TrangThai and d.FanLevel == 1) else '' }}"
+                          hx-post="/ui/device/{{ d.MaTB }}/level/33"
+                          hx-target="#workspace" hx-swap="outerHTML">Cấp 1</button>
+                  <button type="button"
+                          class="ctrl-step {{ 'is-selected' if (d.TrangThai and d.FanLevel == 2) else '' }}"
+                          hx-post="/ui/device/{{ d.MaTB }}/level/66"
+                          hx-target="#workspace" hx-swap="outerHTML">Cấp 2</button>
+                  <button type="button"
+                          class="ctrl-step {{ 'is-selected' if (d.TrangThai and d.FanLevel == 3) else '' }}"
+                          hx-post="/ui/device/{{ d.MaTB }}/level/100"
+                          hx-target="#workspace" hx-swap="outerHTML">Cấp 3</button>
+                </div>
+
+                <div class="ctrl-group ctrl-timer">
+                  {% if d.RemainMin > 0 %}
+                  <button type="button" class="timer-active mono"
+                          hx-post="/ui/device/{{ d.MaTB }}/timer/0"
+                          hx-target="#workspace" hx-swap="outerHTML">⏱ {{ d.RemainMin }}p ×</button>
+                  {% else %}
+                  <button type="button" class="ctrl-step mono"
+                          hx-post="/ui/device/{{ d.MaTB }}/timer/30"
+                          hx-target="#workspace" hx-swap="outerHTML">⏱30p</button>
+                  <button type="button" class="ctrl-step mono"
+                          hx-post="/ui/device/{{ d.MaTB }}/timer/60"
+                          hx-target="#workspace" hx-swap="outerHTML">60p</button>
+                  {% endif %}
+                </div>
+
+              {% else %}
+                <span class="ctrl-note mono">Định mức {{ d.CongSuatW }} W</span>
+                <div class="ctrl-group ctrl-timer">
+                  {% if d.RemainMin > 0 %}
+                  <button type="button" class="timer-active mono"
+                          hx-post="/ui/device/{{ d.MaTB }}/timer/0"
+                          hx-target="#workspace" hx-swap="outerHTML">⏱ {{ d.RemainMin }}p ×</button>
+                  {% else %}
+                  <button type="button" class="ctrl-step mono"
+                          hx-post="/ui/device/{{ d.MaTB }}/timer/30"
+                          hx-target="#workspace" hx-swap="outerHTML">⏱30p</button>
+                  <button type="button" class="ctrl-step mono"
+                          hx-post="/ui/device/{{ d.MaTB }}/timer/60"
+                          hx-target="#workspace" hx-swap="outerHTML">60p</button>
+                  {% endif %}
+                </div>
+              {% endif %}
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-box">Chưa có thiết bị nào trong khu vực này hoặc tài khoản chưa được phân quyền.</div>
+        {% endif %}
+      </div>
+
+      <!-- RIGHT RAIL: ARCHITECTURAL SCENES & QUICK GUARD -->
+      <aside class="control-rail">
+        <div class="rail-panel">
+          <div class="rail-head">
+            <h2 class="rail-title">Ngữ cảnh 1 chạm</h2>
+            <span class="rail-tag">Lutron Scenes</span>
+          </div>
+          <div class="scene-list">
+            <button type="button" class="scene-plate"
+                    hx-post="/ui/scene/ve-nha" hx-target="#workspace" hx-swap="outerHTML">
+              <span class="scene-kicker">01</span>
+              <span class="scene-copy">
+                <strong>Về nhà</strong>
+                <small>Đèn khách 85% ấm · Bật đèn cổng · Tắt báo động</small>
+              </span>
+              <span class="scene-arrow">→</span>
+            </button>
+
+            <button type="button" class="scene-plate"
+                    hx-post="/ui/scene/thu-gian" hx-target="#workspace" hx-swap="outerHTML">
+              <span class="scene-kicker">02</span>
+              <span class="scene-copy">
+                <strong>Thư giãn tối</strong>
+                <small>Đèn vàng dịu 40% (2700K) · Quạt trần cấp 1</small>
+              </span>
+              <span class="scene-arrow">→</span>
+            </button>
+
+            <button type="button" class="scene-plate"
+                    hx-post="/ui/scene/di-ngu" hx-target="#workspace" hx-swap="outerHTML">
+              <span class="scene-kicker">03</span>
+              <span class="scene-copy">
+                <strong>Đi ngủ</strong>
+                <small>Giữ đèn ngủ 25% ấm · Tắt phòng khách · An ninh đêm</small>
+              </span>
+              <span class="scene-arrow">→</span>
+            </button>
+
+            <button type="button" class="scene-plate"
+                    hx-post="/ui/scene/ra-ngoai" hx-target="#workspace" hx-swap="outerHTML">
+              <span class="scene-kicker">04</span>
+              <span class="scene-copy">
+                <strong>Ra ngoài</strong>
+                <small>Tắt toàn bộ tải điện · Kích hoạt chế độ Đi vắng</small>
+              </span>
+              <span class="scene-arrow">→</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="rail-panel">
+          <div class="rail-head">
+            <h2 class="rail-title">An ninh nhanh</h2>
+            <button type="button" class="text-action"
+                    hx-post="/ui/tab/automation" hx-target="#workspace" hx-swap="outerHTML">Cấu hình →</button>
+          </div>
+          <div class="guard-segment">
+            <button type="button" class="guard-opt {{ 'is-active' if state.security.mode == 'ONha' else '' }}"
+                    hx-post="/ui/security/mode/ONha" hx-target="#workspace" hx-swap="outerHTML">Ở nhà</button>
+            <button type="button" class="guard-opt {{ 'is-active' if state.security.mode == 'NguDem' else '' }}"
+                    hx-post="/ui/security/mode/NguDem" hx-target="#workspace" hx-swap="outerHTML">Ngủ đêm</button>
+            <button type="button" class="guard-opt {{ 'is-active' if state.security.mode == 'DiVang' else '' }}"
+                    hx-post="/ui/security/mode/DiVang" hx-target="#workspace" hx-swap="outerHTML">Đi vắng</button>
+          </div>
+
+          <div class="guard-quick-row">
+            <button type="button" class="guard-toggle-btn {{ 'is-on' if state.security.presenceSim else '' }}"
+                    hx-post="/ui/security/presence" hx-target="#workspace" hx-swap="outerHTML">
+              <span>Giả lập có người ở nhà</span>
+              <strong class="mono">{{ 'BẬT' if state.security.presenceSim else 'TẮT' }}</strong>
+            </button>
+            <button type="button" class="btn-sos {{ 'is-firing' if state.security.alarmTriggered else '' }}"
+                    hx-post="/ui/security/sos" hx-target="#workspace" hx-swap="outerHTML">
+              {{ 'Hủy SOS' if state.security.alarmTriggered else 'SOS Khẩn cấp' }}
+            </button>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- *********************************************************************
+         TAB 2: ĐIỆN NĂNG & BIỂU GIÁ BẬC THANG EVN VIỆT NAM
+         ********************************************************************* -->
+    {% elif session.tab == 'energy' %}
+    <section class="page-head">
+      <div>
+        <div class="page-kicker">Phân tích tiêu thụ thực tế · Biểu giá điện sinh hoạt EVN</div>
+        <h1 class="page-title">Giám sát Điện năng &amp; Hóa đơn EVN</h1>
+      </div>
+      <div class="page-head-note mono">Tải hiện tại: {{ energy.total_watts }} / {{ energy.max_watts }} W ({{ energy.load_pct }}%)</div>
+    </section>
+
+    <section class="kpi-strip">
+      <div class="kpi-cell">
+        <span class="kpi-label">Công suất tức thời</span>
+        <strong class="kpi-value mono">{{ energy.total_watts }} W</strong>
+        <span class="kpi-note">Đã tính giảm tải Dimmer &amp; cấp gió quạt</span>
+      </div>
+      <div class="kpi-cell">
+        <span class="kpi-label">Bậc giá điện EVN</span>
+        <strong class="kpi-value">{{ energy.tier_label }}</strong>
+        <span class="kpi-note mono">{{ energy.tier_rate | vnd }} ₫ / kWh (chưa VAT)</span>
+      </div>
+      <div class="kpi-cell">
+        <span class="kpi-label">Sản lượng dự kiến</span>
+        <strong class="kpi-value mono">{{ energy.monthly_kwh }} kWh</strong>
+        <span class="kpi-note mono">~{{ energy.daily_kwh }} kWh/ngày + tải nền</span>
+      </div>
+      <div class="kpi-cell kpi-accent">
+        <span class="kpi-label">Hóa đơn dự kiến / tháng</span>
+        <strong class="kpi-value mono">{{ energy.monthly_vnd | vnd }} ₫</strong>
+        <span class="kpi-note mono">~{{ energy.daily_vnd | vnd }} ₫/ngày · Đã gồm 8% VAT</span>
+      </div>
+    </section>
+
+    <section class="split-2">
+      <!-- 7-slot vertical load chart -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Biểu đồ phụ tải theo khung giờ</h2>
+          <span class="panel-meta mono">Đơn vị: Watt (W)</span>
+        </div>
+        <div class="bar-chart">
+          {% for slot in energy.slots %}
+          <div class="bar-col {{ 'is-now' if slot.now else '' }}">
+            <span class="bar-val mono">{{ slot.w }}W</span>
+            <div class="bar-track">
+              <div class="bar-fill" style="height: {{ slot.height_pct }}%;"></div>
+            </div>
+            <span class="bar-label mono">{{ slot.label }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Room power distribution -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Tỷ trọng công suất theo phòng</h2>
+          <span class="panel-meta mono">{{ energy.total_watts }} W tổng</span>
+        </div>
+        <div class="room-bars">
+          {% for rb in energy.room_breakdown %}
+          <div class="rbar-row">
+            <div class="rbar-top">
+              <span>{{ rb.TenPhong }}</span>
+              <span class="mono">{{ rb.watts }} W ({{ rb.pct }}%)</span>
+            </div>
+            <div class="rbar-track">
+              <div class="rbar-fill" style="width: {{ rb.pct }}%;"></div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+
+        <div class="evn-ref">
+          <div class="evn-ref-title">Khung 6 bậc giá điện sinh hoạt EVN (VNĐ/kWh)</div>
+          <div class="evn-tier-grid mono">
+            <span class="{{ 'is-cur' if 'Bậc 1' in energy.tier_label else '' }}">B1: 1.893₫</span>
+            <span class="{{ 'is-cur' if 'Bậc 2' in energy.tier_label else '' }}">B2: 1.956₫</span>
+            <span class="{{ 'is-cur' if 'Bậc 3' in energy.tier_label else '' }}">B3: 2.271₫</span>
+            <span class="{{ 'is-cur' if 'Bậc 4' in energy.tier_label else '' }}">B4: 2.860₫</span>
+            <span class="{{ 'is-cur' if 'Bậc 5' in energy.tier_label else '' }}">B5: 3.197₫</span>
+            <span class="{{ 'is-cur' if 'Bậc 6' in energy.tier_label else '' }}">B6: 3.302₫</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">Chi tiết tải điện từng thiết bị</h2>
+        <span class="panel-meta">Công suất thực tế tự động giảm khi hạ độ sáng đèn hoặc giảm cấp quạt</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Thiết bị</th>
+              <th>Khu vực</th>
+              <th>GPIO</th>
+              <th>Định mức</th>
+              <th>Chế độ hoạt động</th>
+              <th>Tiêu thụ thực tế</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for d in devices %}
+            <tr>
+              <td><strong>{{ d.TenTB }}</strong></td>
+              <td>{{ d.TenPhong }}</td>
+              <td class="mono">GPIO {{ d.MaChanGPIO }}</td>
+              <td class="mono">{{ d.CongSuatW }} W</td>
+              <td class="mono">
+                {% if d.TrangThai %}
+                  {% if d.LoaiTB == 'Quat' %}Cấp {{ d.FanLevel }}{% elif d.LoaiTB == 'Den' %}{{ d.DoSang }}% · {{ d.NhietDoMau }}K{% else %}Đang chạy{% endif %}
+                {% else %}Chờ{% endif %}
+              </td>
+              <td class="mono"><strong>{{ d.EffectiveW }} W</strong></td>
+              <td>
+                <button type="button" class="table-btn"
+                        hx-post="/ui/device/{{ d.MaTB }}/toggle" hx-target="#workspace" hx-swap="outerHTML">
+                  {{ 'Tắt' if d.TrangThai else 'Bật' }}
+                </button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- *********************************************************************
+         TAB 3: TỰ ĐỘNG HÓA, AN NINH & PHÂN QUYỀN
+         ********************************************************************* -->
+    {% elif session.tab == 'automation' %}
+    <section class="page-head">
+      <div>
+        <div class="page-kicker">Loxone Security · Lịch hẹn giờ · Cảm biến DHT22 · RBAC</div>
+        <h1 class="page-title">Tự động hóa &amp; Trung tâm An ninh</h1>
+      </div>
+      <button type="button" class="btn-solid" popovertarget="addSchedulePopover">+ Thêm lịch hẹn giờ</button>
+    </section>
+
+    <!-- Security & Presence Studio -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">Trung tâm An ninh &amp; Giả lập có người ở nhà</h2>
+        <span class="panel-meta">Bảo vệ ngôi nhà tự động bằng luồng nền Python</span>
+      </div>
+      <div class="security-grid">
+        <button type="button" class="sec-card {{ 'is-active' if state.security.mode == 'ONha' else '' }}"
+                hx-post="/ui/security/mode/ONha" hx-target="#workspace" hx-swap="outerHTML">
+          <span class="sec-kicker">CHẾ ĐỘ 01</span>
+          <strong>Ở nhà (An toàn)</strong>
+          <small>Tắt cảnh báo và giả lập. Điều khiển sinh hoạt bình thường.</small>
+        </button>
+        <button type="button" class="sec-card {{ 'is-active' if state.security.mode == 'NguDem' else '' }}"
+                hx-post="/ui/security/mode/NguDem" hx-target="#workspace" hx-swap="outerHTML">
+          <span class="sec-kicker">CHẾ ĐỘ 02</span>
+          <strong>Bảo vệ Ngủ đêm</strong>
+          <small>Giám sát khu vực sân &amp; cổng ngoài trong lúc gia đình nghỉ ngơi.</small>
+        </button>
+        <button type="button" class="sec-card {{ 'is-active' if state.security.mode == 'DiVang' else '' }}"
+                hx-post="/ui/security/mode/DiVang" hx-target="#workspace" hx-swap="outerHTML">
+          <span class="sec-kicker">CHẾ ĐỘ 03</span>
+          <strong>Đi vắng (Chống trộm)</strong>
+          <small>Kích hoạt hàng rào an ninh, sẵn sàng bật Giả lập hiện diện.</small>
+        </button>
+      </div>
+
+      <div class="presence-bar">
+        <div>
+          <strong>Giả lập có người ở nhà (Presence Simulation)</strong>
+          <p class="muted">Khi ở chế độ Đi vắng, máy chủ Python tự động bật/tắt luân phiên các đèn mỗi 45 giây tạo cảm giác có người sinh hoạt trong nhà.</p>
+        </div>
+        <div class="presence-actions">
+          <button type="button" class="toggle-btn {{ 'is-on' if state.security.presenceSim else '' }}"
+                  hx-post="/ui/security/presence" hx-target="#workspace" hx-swap="outerHTML">
+            {{ 'Đang bật giả lập' if state.security.presenceSim else 'Bật giả lập' }}
+          </button>
+          <button type="button" class="btn-sos {{ 'is-firing' if state.security.alarmTriggered else '' }}"
+                  hx-post="/ui/security/sos" hx-target="#workspace" hx-swap="outerHTML">
+            {{ 'Tắt báo động SOS' if state.security.alarmTriggered else 'Kích hoạt SOS' }}
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="split-2">
+      <!-- Schedules -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Lịch hẹn giờ hàng ngày</h2>
+          <button type="button" class="text-action" popovertarget="addSchedulePopover">+ Thêm lịch</button>
+        </div>
+        <div class="list-stack">
+          {% for s in state.schedules %}
+          <div class="list-row">
+            <div>
+              <div class="list-main">
+                <span class="mono time-chip">{{ s.GioThucHien }}</span>
+                <strong>{{ 'BẬT' if s.HanhDong == 'BAT' else 'TẮT' }} {{ s.TenTB }}</strong>
+              </div>
+              <div class="list-sub">{{ s.TenPhong }} · {{ s.LapLai }}</div>
+            </div>
+            <div class="row-actions">
+              <button type="button" class="toggle-btn {{ 'is-on' if s.KichHoat else '' }}"
+                      hx-post="/ui/schedule/{{ s.MaLich }}/toggle" hx-target="#workspace" hx-swap="outerHTML">
+                {{ 'Bật' if s.KichHoat else 'Tắt' }}
+              </button>
+              <button type="button" class="icon-del" title="Xóa lịch"
+                      hx-post="/ui/schedule/{{ s.MaLich }}/delete" hx-target="#workspace" hx-swap="outerHTML">×</button>
+            </div>
+          </div>
+          {% else %}
+          <div class="empty-box">Chưa có lịch hẹn giờ nào.</div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- DHT22 Automation Rules -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Kịch bản cảm biến DHT22</h2>
+          <span class="panel-meta">Tự động phản ứng theo ngưỡng</span>
+        </div>
+        <div class="list-stack">
+          {% for r in state.rules %}
+          <div class="list-row">
+            <div>
+              <div class="list-main"><strong>{{ r.TenKB }}</strong></div>
+              <div class="list-sub">Khi {{ r.TenCB }} {{ r.ToanTu }} {{ r.NguongGiaTri }}{{ r.DonVi }} → {{ 'BẬT' if r.HanhDong == 'BAT' else 'TẮT' }} {{ r.TenTB }}</div>
+            </div>
+            <button type="button" class="toggle-btn {{ 'is-on' if r.KichHoat else '' }}"
+                    hx-post="/ui/rule/{{ r.MaKB }}/toggle" hx-target="#workspace" hx-swap="outerHTML">
+              {{ 'Đang bật' if r.KichHoat else 'Đang tắt' }}
+            </button>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <!-- RBAC Room Permissions (Owner only) -->
+    {% if is_owner %}
+    <section class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">Phân quyền điều khiển phòng (RBAC)</h2>
+        <span class="panel-meta">Thử chuyển sang tài khoản Trần Lan ở góc phải trên để kiểm chứng</span>
+      </div>
+      <div class="perm-grid">
+        {% for p in state.permissions %}
+        <div class="list-row">
+          <div>
+            <div class="list-main"><strong>{{ p.HoTen }}</strong></div>
+            <div class="list-sub">Khu vực: {{ p.TenPhong }}</div>
+          </div>
+          <button type="button" class="toggle-btn {{ 'is-on' if p.QuyenDieuKhien else '' }}"
+                  hx-post="/ui/permission/{{ p.MaND }}/{{ p.MaPhong }}/toggle" hx-target="#workspace" hx-swap="outerHTML">
+            {{ 'Được phép' if p.QuyenDieuKhien else 'Đã khóa' }}
+          </button>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    <!-- *********************************************************************
+         TAB 4: MẠCH ESP32 & GIÁM SÁT GÓI TIN MQTT
+         ********************************************************************* -->
+    {% elif session.tab == 'hardware' %}
+    <section class="page-head">
+      <div>
+        <div class="page-kicker">Wokwi ESP32 · Giao thức MQTT hai chiều · Cảm biến DHT22</div>
+        <h1 class="page-title">Bảng mạch ESP32 &amp; Gói tin MQTT</h1>
+      </div>
+      <div class="page-head-note mono">{{ iot.brokerUrl }} · {{ iot.topicPrefix }}/#</div>
+    </section>
+
+    <section class="split-2">
+      <!-- Relay & Pushbutton Simulator -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Module Relay &amp; Nút nhấn vật lý trên tường</h2>
+          <span class="status-pill {{ 'is-live' if iot.mqttConnected else 'is-warn' }}">
+            {{ 'MQTT Connected' if iot.mqttConnected else 'Local Bridge' }}
+          </span>
+        </div>
+        <div class="relay-grid">
+          {% for d in devices %}
+          <div class="relay-card {{ 'is-on' if d.TrangThai else '' }}">
+            <div class="relay-top">
+              <span class="relay-led"></span>
+              <span class="mono">GPIO {{ d.MaChanGPIO }}</span>
+              <span class="relay-state mono">{{ 'HIGH · ON' if d.TrangThai else 'LOW · OFF' }}</span>
+            </div>
+            <div class="relay-name">{{ d.TenTB }}</div>
+            <div class="relay-sub">{{ d.TenPhong }} · {{ d.EffectiveW }} W</div>
+            <button type="button" class="relay-btn"
+                    hx-post="/ui/esp32/button/{{ d.MaChanGPIO }}" hx-target="#workspace" hx-swap="outerHTML">
+              Nhấn nút vật lý tường
+            </button>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- DHT22 Simulator & MQTT Console -->
+      <div class="stack-col">
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Mô phỏng cảm biến DHT22 (GPIO 15)</h2>
+            <span class="mono">{{ "%.1f"|format(indoor_temp) }}°C · {{ indoor_hum }}% RH</span>
+          </div>
+          <div class="dht-controls">
+            <form class="dht-form" hx-post="/ui/esp32/temp" hx-target="#workspace" hx-swap="outerHTML">
+              <label for="tempInput">Nhiệt độ (°C)</label>
+              <input id="tempInput" type="number" step="0.5" min="15" max="45" name="temp" value="{{ "%.1f"|format(indoor_temp) }}" />
+              <button type="submit" class="btn-outline">Gửi nhiệt độ</button>
+            </form>
+            <div class="preset-row">
+              <button type="button" class="mini-pill" hx-post="/ui/esp32/temp" hx-vals='{"temp":"24"}' hx-target="#workspace" hx-swap="outerHTML">Mát 24°C (Tắt quạt)</button>
+              <button type="button" class="mini-pill" hx-post="/ui/esp32/temp" hx-vals='{"temp":"29.4"}' hx-target="#workspace" hx-swap="outerHTML">Bình thường 29.4°C</button>
+              <button type="button" class="mini-pill mini-pill-warn" hx-post="/ui/esp32/temp" hx-vals='{"temp":"35"}' hx-target="#workspace" hx-swap="outerHTML">Nóng 35°C (Tự bật quạt)</button>
+            </div>
+            <form class="dht-form" hx-post="/ui/esp32/hum" hx-target="#workspace" hx-swap="outerHTML">
+              <label for="humInput">Độ ẩm (%)</label>
+              <input id="humInput" type="number" step="1" min="20" max="99" name="hum" value="{{ indoor_hum }}" />
+              <button type="submit" class="btn-outline">Gửi độ ẩm</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Luồng gói tin MQTT thời gian thực</h2>
+            <span class="panel-meta mono">{{ iot.packetLog|length }} bản tin gần nhất</span>
+          </div>
+          <div class="mqtt-console mono">
+            {% for pkt in iot.packetLog %}
+            <div class="pkt-line">
+              <span class="pkt-time">{{ pkt.GioVN }}</span>
+              <span class="pkt-dir dir-{{ pkt.dir|lower }}">[{{ pkt.dir }}]</span>
+              <span class="pkt-topic">{{ pkt.topic }}</span>
+              <span class="pkt-payload">{{ pkt.payload }}</span>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- *********************************************************************
+         TAB 5: NHẬT KÝ HOẠT ĐỘNG HỆ THỐNG (SQLITE AUDIT LOG)
+         ********************************************************************* -->
+    {% elif session.tab == 'logs' %}
+    <section class="page-head">
+      <div>
+        <div class="page-kicker">CSDL SQLite · Bảng NhatKyHoatDong</div>
+        <h1 class="page-title">Nhật ký điều khiển &amp; Sự kiện hệ thống</h1>
+      </div>
+      <div class="page-head-note mono">Hiển thị {{ state.logs|length }} thao tác mới nhất</div>
+    </section>
+
+    <section class="panel">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Thời gian (VN)</th>
+              <th>Thiết bị</th>
+              <th>Trạng thái</th>
+              <th>Nguồn lệnh</th>
+              <th>Tài khoản thực hiện</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for log in state.logs %}
+            <tr>
+              <td class="mono">{{ log.GioVN }}</td>
+              <td><strong>{{ log.TenTB }}</strong></td>
+              <td>
+                <span class="act-badge {{ 'is-on' if log.HanhDong == 'BAT' else 'is-off' }}">
+                  {{ 'BẬT' if log.HanhDong == 'BAT' else 'TẮT' }}
+                </span>
+              </td>
+              <td>{{ log.NguonLenh }}</td>
+              <td>{{ log.TenNguoiDung }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="empty-cell">Chưa có nhật ký hoạt động nào.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+  </main>
+
+  <!-- =======================================================================
+       MOBILE BOTTOM NAVIGATION DOCK
+       ======================================================================= -->
+  <nav class="mobile-dock" aria-label="Điều hướng di động">
+    <button type="button" class="dock-btn {{ 'is-active' if session.tab == 'control' else '' }}"
+            hx-post="/ui/tab/control" hx-target="#workspace" hx-swap="outerHTML">Nhà</button>
+    <button type="button" class="dock-btn {{ 'is-active' if session.tab == 'energy' else '' }}"
+            hx-post="/ui/tab/energy" hx-target="#workspace" hx-swap="outerHTML">EVN</button>
+    <button type="button" class="dock-btn {{ 'is-active' if session.tab == 'automation' else '' }}"
+            hx-post="/ui/tab/automation" hx-target="#workspace" hx-swap="outerHTML">An ninh</button>
+    <button type="button" class="dock-btn {{ 'is-active' if session.tab == 'hardware' else '' }}"
+            hx-post="/ui/tab/hardware" hx-target="#workspace" hx-swap="outerHTML">ESP32</button>
+    <button type="button" class="dock-btn {{ 'is-active' if session.tab == 'logs' else '' }}"
+            hx-post="/ui/tab/logs" hx-target="#workspace" hx-swap="outerHTML">Nhật ký</button>
+  </nav>
+
+  <!-- =======================================================================
+       NATIVE HTML POPOVER MODALS (ZERO JAVASCRIPT!)
+       ======================================================================= -->
+
+  <!-- 1. QR & APP DOWNLOAD POPOVER -->
+  <div id="qrPopover" popover class="modal-sheet">
+    <div class="modal-head">
+      <h3>Mở trên điện thoại &amp; Tải ứng dụng</h3>
+      <button type="button" class="modal-close" popovertarget="qrPopover" popovertargetaction="hide">×</button>
+    </div>
+    <div class="qr-body">
+      <div class="qr-frame">
+        <img src="/qr.svg" alt="Mã QR truy cập nhanh trên điện thoại" width="176" height="176" loading="lazy" />
+      </div>
+      <div class="qr-url mono">{{ app_url }}</div>
+      <p class="muted">Quét mã QR bằng camera điện thoại để điều khiển ngay. Ứng dụng Windows (.exe) và Android (.apk) tự đồng bộ giao diện này mà không cần cài lại.</p>
+      <div class="download-links">
+        <a class="btn-solid" href="https://github.com/k245480106008-create/dien-thong-minh-de5/releases/tag/latest-apps" target="_blank" rel="noopener">
+          Tải bộ cài Windows (.exe) &amp; Android (.apk)
+        </a>
+        <a class="btn-outline" href="/docs" target="_blank" rel="noopener">Mở tài liệu API (Swagger)</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. WEATHER CITY PICKER & IP LOCATOR POPOVER -->
+  <div id="weatherPopover" popover class="modal-sheet modal-wide">
+    <div class="modal-head">
+      <h3>Chọn địa phương xem thời tiết ngoài trời</h3>
+      <button type="button" class="modal-close" popovertarget="weatherPopover" popovertargetaction="hide">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="locate-banner">
+        <div>
+          <strong>Đang hiển thị: {{ outdoor.city }}</strong>
+          <p class="muted">Tự động nhận diện tỉnh/thành theo IP mạng hoặc tìm bất kỳ quận, huyện, tỉnh nào ở Việt Nam.</p>
+        </div>
+        <button type="button" class="btn-solid"
+                hx-post="/ui/weather/locate" hx-target="#workspace" hx-swap="outerHTML">
+          Tự định vị khu vực
+        </button>
+      </div>
+
+      <form class="city-search-form" hx-post="/ui/weather/search" hx-target="#citySearchResults" hx-swap="innerHTML">
+        <input type="text" name="q" placeholder="Nhập tên tỉnh/thành phố (vd: Thái Nguyên, Đà Lạt, Phú Quốc)..." required />
+        <button type="submit" class="btn-outline">Tìm kiếm</button>
+      </form>
+
+      <div id="citySearchResults"></div>
+
+      <div class="preset-section">
+        <div class="preset-label">Tỉnh / Thành phố phổ biến</div>
+        <div class="city-grid">
+          {% for c in presets %}
+          <form hx-post="/ui/weather/city" hx-target="#workspace" hx-swap="outerHTML">
+            <input type="hidden" name="city" value="{{ c.name }}" />
+            <input type="hidden" name="lat" value="{{ c.lat }}" />
+            <input type="hidden" name="lon" value="{{ c.lon }}" />
+            <button type="submit" class="city-chip {{ 'is-active' if outdoor.city == c.name else '' }}">{{ c.name }}</button>
+          </form>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. ADD DEVICE POPOVER (OWNER) -->
+  {% if is_owner %}
+  <div id="addDevicePopover" popover class="modal-sheet">
+    <div class="modal-head">
+      <h3>Thêm thiết bị điện mới</h3>
+      <button type="button" class="modal-close" popovertarget="addDevicePopover" popovertargetaction="hide">×</button>
+    </div>
+    <form class="modal-form" hx-post="/ui/device/add" hx-target="#workspace" hx-swap="outerHTML">
+      <label>Tên thiết bị
+        <input type="text" name="tenTB" placeholder="VD: Đèn ban công, Máy lọc không khí..." required />
+      </label>
+      <div class="form-row-2">
+        <label>Loại thiết bị
+          <select name="loaiTB">
+            <option value="Den">Đèn chiếu sáng (Dimmer + Kelvin)</option>
+            <option value="Quat">Quạt điện (3 cấp gió)</option>
+            <option value="DieuHoa">Điều hòa / Thiết bị lạnh</option>
+            <option value="OCam">Ổ cắm / Tải điện khác</option>
+          </select>
+        </label>
+        <label>Khu vực lắp đặt
+          <select name="maPhong">
+            {% for r in rooms %}
+            <option value="{{ r.MaPhong }}">{{ r.TenPhong }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="form-row-2">
+        <label>Chân GPIO ESP32
+          <input type="number" name="maChanGPIO" min="2" max="33" value="25" required />
+        </label>
+        <label>Công suất định mức (W)
+          <input type="number" name="congSuatW" min="5" max="3500" value="40" required />
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-outline" popovertarget="addDevicePopover" popovertargetaction="hide">Hủy</button>
+        <button type="submit" class="btn-solid">Lưu thiết bị</button>
+      </div>
+    </form>
+  </div>
+  {% endif %}
+
+  <!-- 4. ADD SCHEDULE POPOVER -->
+  <div id="addSchedulePopover" popover class="modal-sheet">
+    <div class="modal-head">
+      <h3>Thêm lịch hẹn giờ tự động</h3>
+      <button type="button" class="modal-close" popovertarget="addSchedulePopover" popovertargetaction="hide">×</button>
+    </div>
+    <form class="modal-form" hx-post="/ui/schedule/add" hx-target="#workspace" hx-swap="outerHTML">
+      <label>Chọn thiết bị
+        <select name="maTB">
+          {% for d in devices %}
+          <option value="{{ d.MaTB }}">{{ d.TenTB }} ({{ d.TenPhong }})</option>
+          {% endfor %}
+        </select>
+      </label>
+      <div class="form-row-2">
+        <label>Giờ thực hiện (VN)
+          <input type="time" name="gioThucHien" value="18:30" required />
+        </label>
+        <label>Hành động
+          <select name="hanhDong">
+            <option value="BAT">Tự động BẬT</option>
+            <option value="TAT">Tự động TẮT</option>
+          </select>
+        </label>
+      </div>
+      <label>Chu kỳ lặp lại
+        <select name="lapLai">
+          <option value="Hàng ngày">Hàng ngày</option>
+          <option value="Thứ 2 – Thứ 6">Thứ 2 – Thứ 6</option>
+          <option value="Cuối tuần">Cuối tuần</option>
+        </select>
+      </label>
+      <div class="modal-foot">
+        <button type="button" class="btn-outline" popovertarget="addSchedulePopover" popovertargetaction="hide">Hủy</button>
+        <button type="submit" class="btn-solid">Lưu lịch hẹn</button>
+      </div>
+    </form>
+  </div>
+
+</div>

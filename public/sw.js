@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smart-home-iot-v10';
+const CACHE_NAME = 'smart-home-iot-v20';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -13,9 +13,15 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if (url.pathname.startsWith('/api/') || event.request.method !== 'GET') return;
+  if (
+    event.request.method !== 'GET' ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/ui/') ||
+    url.pathname === '/events'
+  ) {
+    return;
+  }
 
-  // Always prefer fresh network response so UI updates apply immediately on all browsers
   event.respondWith(
     fetch(event.request, { cache: 'no-cache' }).catch(() => caches.match(event.request))
   );
